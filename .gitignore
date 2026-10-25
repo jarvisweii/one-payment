@@ -1,4 +1,6 @@
 target/
+# flatten-maven-plugin 产物
+.flattened-pom.xml
 pom.xml.tag
 pom.xml.releaseBackup
 pom.xml.versionsBackup
@@ -15,3 +17,8 @@ buildNumber.properties
 .project
 # JDT-specific (Eclipse Java Development Tools)
 .classpath
+
+# Node / Vite
+node_modules/
+dist/
+*.local

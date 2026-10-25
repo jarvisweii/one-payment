@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Cache Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: ${{ runner.os }}-maven-
+
+      - name: Install pay-parent (non-recursive, installs parent POM)
+        run: cd "$GITHUB_WORKSPACE/pay-parent" && mvn -B install -N
+
+      - name: Spotless check pay-common
+        run: cd "$GITHUB_WORKSPACE/pay-common" && mvn -B spotless:check
+
+      - name: Install pay-common
+        run: cd "$GITHUB_WORKSPACE/pay-common" && mvn -B install
+
+      - name: Spotless check pay-order-service
+        run: cd "$GITHUB_WORKSPACE/pay-order-service" && mvn -B spotless:check
+
+      - name: Build & verify pay-order-service
+        run: cd "$GITHUB_WORKSPACE/pay-order-service" && mvn -B verify

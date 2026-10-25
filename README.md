@@ -1,1 +1,37 @@
 # one-payment
+
+## 项目简介
+
+聚合支付系统。仓库包含后端 Java 服务与管理端前端；管理端前端位于 `frontend/`（React 18 + TypeScript + Vite + Ant Design 5），内置 mock API 层，可独立运行无需后端。
+
+## 目录结构
+
+- `pay-parent/` — Maven 父工程（后端）
+- `pay-common/` — 公共模块（后端）
+- `pay-order-service/` — 订单服务（后端）
+- `sql/` — 数据库脚本
+- `docs/` — 文档
+- `frontend/` — 管理端前端
+
+## 前端启动
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+构建：`npm run build`；代码检查：`npm run lint`。
+
+## 登录账号
+
+- `admin / admin123`（管理员）
+- `operator / operator123`（运营，只读权限）
+
+## 数据说明
+
+前端使用 mock 内存数据，刷新页面即重置；登录态保存在 localStorage（key：`op_admin_auth`）。
+
+## 后端
+
+构建见 `AGENTS.md` 与 `scripts/build-all.sh`。
