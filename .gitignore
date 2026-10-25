@@ -1,4 +1,6 @@
 target/
+.DS_Store
+**/.DS_Store
 # flatten-maven-plugin 产物
 .flattened-pom.xml
 pom.xml.tag
