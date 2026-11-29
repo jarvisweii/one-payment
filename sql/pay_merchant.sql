@@ -8,12 +8,14 @@ USE `pay_merchant`;
 
 CREATE TABLE `t_merchant` (
   `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  `merchant_no` VARCHAR(50) NOT NULL DEFAULT '' COMMENT '商户编号，平台生成，全局唯一',
+  `merchant_no` INT NOT NULL DEFAULT 0 COMMENT '商户编号，平台生成，全局唯一',
   `name` VARCHAR(128) NOT NULL DEFAULT '' COMMENT '商户名称',
   `contact` VARCHAR(64) NOT NULL DEFAULT '' COMMENT '联系人',
   `phone` VARCHAR(32) NOT NULL DEFAULT '' COMMENT '联系电话',
   `email` VARCHAR(128) NOT NULL DEFAULT '' COMMENT '联系邮箱',
-  `status` INT NOT NULL DEFAULT 0 COMMENT '商户状态：0-待审核 1-启用 2-禁用',
+  `fee_rate` INT NOT NULL DEFAULT 0 COMMENT '费率，万分比（60=0.6%）',
+  `app_id` VARCHAR(50) NOT NULL DEFAULT '' COMMENT '平台分配的应用ID（登录/签名主体）',
+  `status` INT NOT NULL DEFAULT 0 COMMENT '商户状态：0-待审核 1-启用 2-禁用 3-审核拒绝',
   `audit_time` DATETIME NULL DEFAULT NULL COMMENT '审核时间',
   `audit_by` VARCHAR(64) NOT NULL DEFAULT '' COMMENT '审核人',
   `remark` VARCHAR(256) NOT NULL DEFAULT '' COMMENT '备注',
@@ -22,9 +24,29 @@ CREATE TABLE `t_merchant` (
   `deleted_at` DATETIME NULL DEFAULT NULL COMMENT '删除时间，NULL表示未删除',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_merchant_no` (`merchant_no`),
+  UNIQUE KEY `uk_app_id` (`app_id`),
   KEY `idx_name` (`name`),
   KEY `idx_status_created` (`status`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='聚合支付-商户表';
+
+-- 商户密钥对：审核通过后平台为商户生成 RSA 2048 密钥对（商户对 + 平台对各一行，uk_merchant_no + type 唯一定位）。
+-- 存储选型（定案）：密钥存 DB 行而非文件——备份/审计与商户生命周期一致，文件易腐烂且易泄漏；
+-- 下载端点按存储值即时生成文件。public_key 为 Base64（X.509），private_key 为 Base64（PKCS#8），
+-- 平台侧存储——本服务暂不做列级明文加密，留待安全批次（参见 CONVENTIONS.md 密钥列加密口径）。
+
+CREATE TABLE `t_merchant_key_pair` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `merchant_no` INT NOT NULL DEFAULT 0 COMMENT '商户编号，关联 t_merchant.merchant_no',
+  `type` TINYINT NOT NULL DEFAULT 1 COMMENT '密钥对类型：1-商户密钥对 2-平台密钥对',
+  `public_key` VARCHAR(2048) NOT NULL COMMENT '公钥，Base64（X.509）',
+  `private_key` VARCHAR(3072) NOT NULL COMMENT '私钥，Base64（PKCS#8），平台侧存储',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted_at` DATETIME NULL DEFAULT NULL COMMENT '删除时间，NULL表示未删除',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_merchant_type` (`merchant_no`, `type`),
+  KEY `idx_merchant` (`merchant_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='聚合支付-商户密钥对表';
 
 -- 拆表说明：本表为主表，仅存应用基础信息与各渠道明文配置标识（app_id/mch_id 等）；
 -- app_secret 与各渠道私钥/API密钥属敏感凭据，拆分至 t_app_channel_config_secret 表（一对一，同库内）。

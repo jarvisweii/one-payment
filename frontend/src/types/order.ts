@@ -16,14 +16,29 @@ export const PAY_TYPE_DESC: Record<number, string> = {
   3: 'H5',
 };
 
-export type PayChannel = 'WECHAT' | 'ALIPAY' | 'UNIONPAY' | 'SANDBOX';
+/**
+ * 支付渠道（对齐后端 PayChannel 枚举数值码）：0-未知 1-微信 2-支付宝 3-银联
+ * 注意：mock 层仍使用字符串渠道（WECHAT/ALIPAY/UNIONPAY/SANDBOX，见 CHANNEL_NAME_MAP）。
+ */
+export type PayChannel = 0 | 1 | 2 | 3;
 
-/** 对齐后端 OrderQueryRespDTO（查询响应）；merchantName 为列表展示的冗余字段（mock 层联查填充，后端响应不含） */
+/** 数值渠道 → 名称（真实后端） */
+export const PAY_CHANNEL_MAP: Record<PayChannel, string> = {
+  0: '未知',
+  1: '微信支付',
+  2: '支付宝',
+  3: '银联',
+};
+
+/** mock 层仍在用的字符串渠道（沙箱联调），与真实后端数值渠道并存 */
+export type MockPayChannel = 'WECHAT' | 'ALIPAY' | 'UNIONPAY' | 'SANDBOX';
+
+/** 对齐后端 OrderQueryRespDTO；merchantName 后端不返回，列表展示兜底为 '-' */
 export interface Order {
   orderNo: string;
   outTradeNo: string;
-  merchantId: number;
-  merchantName: string;
+  merchantNo: number;
+  merchantName?: string;
   payChannel: PayChannel;
   payType: number;
   status: number;
@@ -32,7 +47,6 @@ export interface Order {
   refundAmount: number;
   currency: string;
   subject: string;
-  clientIp: string;
   notifyUrl: string;
   channelOrderNo: string;
   errCode?: string;
@@ -48,7 +62,9 @@ import type { PageRequest } from './common';
 
 export interface OrderPageQuery extends PageRequest {
   orderNo?: string;
-  merchantId?: number;
+  subject?: string;
+  channelOrderNo?: string;
+  merchantNo?: number;
   payChannel?: PayChannel;
   status?: number;
   createdAtFrom?: string;
@@ -74,7 +90,7 @@ export interface DailyTrendPoint {
 }
 
 export interface ChannelSharePoint {
-  channel: PayChannel;
+  channel: MockPayChannel;
   channelName: string;
   amountYuan: number;
 }

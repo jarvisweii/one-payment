@@ -1,11 +1,9 @@
 package com.onepay.order.service;
 
-import com.onepay.common.page.Page;
 import com.onepay.order.dto.OrderBatchCreateReqDTO;
 import com.onepay.order.dto.OrderBatchCreateRespDTO;
 import com.onepay.order.dto.OrderCreateReqDTO;
 import com.onepay.order.dto.OrderCreateRespDTO;
-import com.onepay.order.dto.OrderPageQueryReqDTO;
 import com.onepay.order.dto.OrderQueryRespDTO;
 
 /**
@@ -33,11 +31,4 @@ public interface OrderService {
     OrderBatchCreateRespDTO createBatch(OrderBatchCreateReqDTO request);
 
     OrderQueryRespDTO findByOrderNo(String orderNo);
-
-    /**
-     * 分页查询订单（分表口径：只查 t_order，结构上不可能混入代付/退款）。
-     * <p>入参 {@link OrderPageQueryReqDTO}：page/size 继承自 PageRequest，
-     * 过滤字段为 t_order 常用列、全部可空；按 created_at 倒序。</p>
-     */
-    Page<OrderQueryRespDTO> page(OrderPageQueryReqDTO request);
 }

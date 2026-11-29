@@ -30,10 +30,10 @@ public class OrderQueryRespDTO {
     private String outTradeNo;
 
     /**
-     * 商户ID
+     * 商户编号
      */
-    @Schema(description = "商户ID")
-    private Long merchantId;
+    @Schema(description = "商户编号")
+    private Integer merchantNo;
 
     /**
      * 支付渠道

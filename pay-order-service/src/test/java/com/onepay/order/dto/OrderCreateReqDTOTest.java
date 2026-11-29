@@ -21,7 +21,7 @@ class OrderCreateReqDTOTest {
 
     private OrderCreateReqDTO request(Long amount, String currency) {
         return OrderCreateReqDTO.builder()
-                .merchantId(1L).outTradeNo("OUT-1").amount(amount)
+                .merchantNo(202610251).outTradeNo("OUT-1").amount(amount)
                 .payChannel(1).payType(2).subject("测试商品")
                 .notifyUrl("https://notify.example.com").currency(currency)
                 .expireTime(LocalDateTime.of(2026, 1, 3, 0, 0))
@@ -32,7 +32,7 @@ class OrderCreateReqDTOTest {
     void toDomainShouldPassThroughFields() {
         Order order = request(100L, "USD").toDomain();
 
-        assertThat(order.getMerchantId()).isEqualTo(1L);
+        assertThat(order.getMerchantNo()).isEqualTo(202610251);
         assertThat(order.getOutTradeNo()).isEqualTo("OUT-1");
         assertThat(order.getPayChannel()).isEqualTo(1);
         assertThat(order.getPayType()).isEqualTo(2);
@@ -65,18 +65,18 @@ class OrderCreateReqDTOTest {
     void commonFieldsShouldBeValidatedByJsr380() {
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
         OrderCreateReqDTO bad = request(-1L, null);
-        bad.setMerchantId(null);
+        bad.setMerchantNo(null);
 
         Set<ConstraintViolation<OrderCreateReqDTO>> violations = validator.validate(bad);
 
         assertThat(violations).extracting(v -> v.getPropertyPath().toString())
-                .contains("merchantId", "amount");
+                .contains("merchantNo", "amount");
     }
 
     @Test
     void toDomainShouldDefaultRefundToZero() {
         OrderCreateReqDTO bare = OrderCreateReqDTO.builder()
-                .merchantId(1L).outTradeNo("OUT-1").amount(100L)
+                .merchantNo(202610251).outTradeNo("OUT-1").amount(100L)
                 .payChannel(1).payType(2).subject("测试商品")
                 .build();
 

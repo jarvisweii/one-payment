@@ -4,8 +4,8 @@ import type { ColumnsType } from 'antd/es/table';
 import { OrderStatusTag, RefundStatusTag } from '@/components/StatusTag';
 import { getOrder, listOrderRefunds } from '@/api/orderService';
 import { formatDateTime, formatYuan } from '@/utils/format';
-import { CHANNEL_NAME_MAP, ORDER_STATUS_MAP } from '@/utils/status';
-import { PAY_TYPE_DESC } from '@/types/order';
+import { ORDER_STATUS_MAP } from '@/utils/status';
+import { PAY_CHANNEL_MAP, PAY_TYPE_DESC } from '@/types/order';
 import type { Order } from '@/types/order';
 import type { Refund, RefundStatus } from '@/types/refund';
 
@@ -56,8 +56,8 @@ export default function OrderDetailDrawer({ open, orderNo, onClose }: OrderDetai
                   <Descriptions.Item label="订单号">{order.orderNo}</Descriptions.Item>
                   <Descriptions.Item label="商户业务单号">{order.outTradeNo}</Descriptions.Item>
                   <Descriptions.Item label="商品标题">{order.subject}</Descriptions.Item>
-                  <Descriptions.Item label="商户">{`${order.merchantName}（${order.merchantId}）`}</Descriptions.Item>
-                  <Descriptions.Item label="渠道">{CHANNEL_NAME_MAP[order.payChannel]}</Descriptions.Item>
+                  <Descriptions.Item label="商户">{`${order.merchantName ?? '-'}（${order.merchantNo}）`}</Descriptions.Item>
+                  <Descriptions.Item label="渠道">{PAY_CHANNEL_MAP[order.payChannel] ?? '-'}</Descriptions.Item>
                   <Descriptions.Item label="支付方式">{PAY_TYPE_DESC[order.payType] ?? '-'}</Descriptions.Item>
                   <Descriptions.Item label="订单金额">{formatYuan(order.amount)}</Descriptions.Item>
                   <Descriptions.Item label="已退款金额">{formatYuan(order.refundAmount)}</Descriptions.Item>
@@ -75,7 +75,6 @@ export default function OrderDetailDrawer({ open, orderNo, onClose }: OrderDetai
               children: (
                 <Descriptions column={1} size="small" bordered>
                   <Descriptions.Item label="渠道流水号">{order.channelOrderNo || '-'}</Descriptions.Item>
-                  <Descriptions.Item label="客户端 IP">{order.clientIp}</Descriptions.Item>
                   <Descriptions.Item label="回调地址">{order.notifyUrl}</Descriptions.Item>
                   <Descriptions.Item label="支付时间">{formatDateTime(order.payTime)}</Descriptions.Item>
                   <Descriptions.Item label="状态说明">

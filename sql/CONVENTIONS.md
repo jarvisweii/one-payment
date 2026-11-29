@@ -21,6 +21,6 @@
 
 - **当前仅订单表 `t_order`**：承载订单全部字段（公共字段与专属字段同表），不存在公共主表与类型扩展表。**代付/退款表预留，恢复时按同规范新增**（`t_payout_order` / `t_refund_order`，各自独立成表、各带本域状态机与唯一键）。
 - **单状态列**：每表 `status` 即本域状态机（订单 0-6：0-待支付 1-支付中 2-支付成功 3-支付失败 4-已关闭 5-已全额退款 6-已部分退款），不做跨类型公共状态与 `toCommonCode()` 映射；读写与分页都是单表操作。订单表 5/6 退款态与 `refund_amount` 列保留作为表结构兼容。
-- **各自唯一键**：每表 `uk_order_no(order_no)` 与 `uk_merchant_out_trade(merchant_id, out_trade_no)`——幂等键按表隔离，订单表与代付表（恢复后）的商户单号可以重名。
+- **各自唯一键**：每表 `uk_order_no(order_no)` 与 `uk_merchant_out_trade(merchant_no, out_trade_no)`——幂等键按表隔离，订单表与代付表（恢复后）的商户单号可以重名。
 - **审计列**：遵守硬规则第 4 条，`created_at` / `updated_at` / `deleted_at` 置于列尾。
 - **硬规则沿用**：`t_` 前缀、`id` 自增主键、`uk_`/`idx_` 前缀、全列 COMMENT、NOT NULL 有默认值、金额 BIGINT 分、状态 INT、类型 TINYINT。

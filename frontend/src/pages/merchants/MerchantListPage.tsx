@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   App,
   Button,
+  DatePicker,
   Drawer,
   Form,
   Input,
   InputNumber,
   Modal,
+  Popconfirm,
   Select,
   Space,
   Table,
@@ -14,38 +16,56 @@ import {
   Tooltip,
 } from 'antd';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
-import { EyeInvisibleOutlined, EyeOutlined, RedoOutlined, SearchOutlined } from '@ant-design/icons';
+import { RedoOutlined, SearchOutlined } from '@ant-design/icons';
+import type { Dayjs } from 'dayjs';
 import PageContainer from '@/components/PageContainer';
 import { MerchantStatusTag } from '@/components/StatusTag';
-import { pageMerchants, resetMerchantSecret, saveMerchant, toggleMerchantStatus } from '@/api/merchantService';
-import { formatDateTime, formatFeeRate, formatYuan } from '@/utils/format';
+import {
+  auditMerchant,
+  downloadMerchantKey,
+  getMerchant,
+  pageMerchants,
+  saveMerchant,
+  toggleMerchantStatus,
+} from '@/api/merchantService';
+import { formatDateTime, formatFeeRate } from '@/utils/format';
 import { MERCHANT_STATUS_MAP } from '@/utils/status';
 import { useAuth } from '@/store/auth';
 import type { Merchant, MerchantStatus } from '@/types/merchant';
 
-const STATUS_OPTIONS = (Object.keys(MERCHANT_STATUS_MAP) as MerchantStatus[]).map((s) => ({
+const STATUS_OPTIONS = (Object.keys(MERCHANT_STATUS_MAP) as unknown as MerchantStatus[]).map((s) => ({
   value: s,
   label: MERCHANT_STATUS_MAP[s].label,
 }));
 
 interface FilterFormValues {
   name?: string;
-  appId?: string;
   status?: MerchantStatus;
+  createdAtRange?: [Dayjs, Dayjs];
 }
 
 interface EditFormValues {
   name: string;
-  contactName: string;
-  contactEmail: string;
-  contactPhone: string;
+  contact: string;
+  phone: string;
+  email?: string;
   feeRatePercent: number;
-  status: MerchantStatus;
+  remark?: string;
+}
+
+interface AuditFormValues {
+  remark?: string;
+}
+
+function formatRangeDateTime(day: Dayjs, endOfDay = false): string {
+  const d = endOfDay ? day.endOf('day') : day.startOf('day');
+  return d.format('YYYY-MM-DD HH:mm:ss');
 }
 
 export default function MerchantListPage() {
   const [filterForm] = Form.useForm<FilterFormValues>();
   const [editForm] = Form.useForm<EditFormValues>();
+  const [auditForm] = Form.useForm<AuditFormValues>();
   const { message, modal } = App.useApp();
   const { user: currentUser } = useAuth();
   const isAdmin = currentUser?.role === 'ADMIN';
@@ -59,14 +79,22 @@ export default function MerchantListPage() {
   const [editing, setEditing] = useState<Merchant | null>(null);
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [secretTarget, setSecretTarget] = useState<Merchant | null>(null);
-  const [secretVisible, setSecretVisible] = useState(false);
+  const [auditTarget, setAuditTarget] = useState<Merchant | null>(null);
+  const [detailTarget, setDetailTarget] = useState<Merchant | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   const load = useCallback(
     async (p: number, s: number, f: FilterFormValues) => {
       setLoading(true);
       try {
-        const result = await pageMerchants({ page: p, size: s, ...f });
+        const result = await pageMerchants({
+          page: p,
+          size: s,
+          name: f.name,
+          status: f.status,
+          createdAtFrom: f.createdAtRange ? formatRangeDateTime(f.createdAtRange[0]) : undefined,
+          createdAtTo: f.createdAtRange ? formatRangeDateTime(f.createdAtRange[1], true) : undefined,
+        });
         setData(result.list);
         setTotal(result.total);
         setPage(p);
@@ -105,11 +133,11 @@ export default function MerchantListPage() {
   const openEdit = (merchant: Merchant) => {
     editForm.setFieldsValue({
       name: merchant.name,
-      contactName: merchant.contactName,
-      contactEmail: merchant.contactEmail,
-      contactPhone: merchant.contactPhone,
+      contact: merchant.contact,
+      phone: merchant.phone,
+      email: merchant.email,
       feeRatePercent: Number((merchant.feeRate / 100).toFixed(2)),
-      status: merchant.status,
+      remark: merchant.remark,
     });
     setEditing(merchant);
   };
@@ -121,16 +149,31 @@ export default function MerchantListPage() {
       await saveMerchant({
         id: editing?.id,
         name: values.name,
-        contactName: values.contactName,
-        contactEmail: values.contactEmail,
-        contactPhone: values.contactPhone,
+        contact: values.contact,
+        phone: values.phone,
+        email: values.email,
         feeRate: Math.round(values.feeRatePercent * 100),
-        status: values.status,
+        remark: values.remark,
       });
-      message.success(editing ? '商户已更新' : '商户已创建');
-      setEditing(null);
-      setCreating(false);
-      void load(page, size, filters);
+      const wasCreate = !editing;
+      const name = values.name;
+      if (wasCreate) {
+        modal.success({
+          title: '新增成功',
+          content: `商户 ${name} 已创建，等待管理员审核。`,
+          okText: '知道了',
+          onOk: () => {
+            setEditing(null);
+            setCreating(false);
+            void load(page, size, filters);
+          },
+        });
+      } else {
+        message.success('商户已更新');
+        setEditing(null);
+        setCreating(false);
+        void load(page, size, filters);
+      }
     } catch (e) {
       message.error(e instanceof Error ? e.message : '保存失败');
     } finally {
@@ -138,8 +181,34 @@ export default function MerchantListPage() {
     }
   };
 
+  const handleAudit = async (approved: boolean) => {
+    if (!auditTarget) return;
+    const values = await auditForm.validateFields();
+    try {
+      await auditMerchant(auditTarget.id, { approved, remark: values.remark });
+      const targetName = auditTarget.name;
+      if (approved) {
+        modal.success({
+          title: '审核通过',
+          content: `商户 ${targetName} 已启用，商户密钥对与平台密钥对已生成，可在详情中下载。`,
+          okText: '知道了',
+          onOk: () => {
+            setAuditTarget(null);
+            void load(page, size, filters);
+          },
+        });
+      } else {
+        message.success('已拒绝该商户申请');
+        setAuditTarget(null);
+        void load(page, size, filters);
+      }
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : '审核失败');
+    }
+  };
+
   const handleToggle = (merchant: Merchant) => {
-    const disabling = merchant.status === 'ACTIVE';
+    const disabling = merchant.status === 1;
     modal.confirm({
       title: disabling ? '停用商户' : '启用商户',
       content: `确认${disabling ? '停用' : '启用'}商户 ${merchant.name} 吗？停用后该商户无法发起新交易。`,
@@ -154,59 +223,85 @@ export default function MerchantListPage() {
     });
   };
 
-  const handleResetSecret = (merchant: Merchant) => {
-    modal.confirm({
-      title: '重置密钥',
-      content: `确认重置商户 ${merchant.name}（${merchant.appId}）的 appSecret 吗？旧密钥立即失效，请同步更新商户侧配置。`,
-      okText: '确认重置',
-      okButtonProps: { danger: true },
-      cancelText: '取消',
-      onOk: async () => {
-        const result = await resetMerchantSecret(merchant.id);
-        message.success('密钥已重置，请及时通知商户');
-        setSecretVisible(true);
-        setSecretTarget({ ...merchant, appSecret: result.appSecret });
-        void load(page, size, filters);
-      },
-    });
+  const openDetail = async (merchant: Merchant) => {
+    setDetailLoading(true);
+    setDetailTarget(merchant);
+    try {
+      const detail = await getMerchant(merchant.id);
+      setDetailTarget(detail);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : '加载商户详情失败');
+      setDetailTarget(null);
+    } finally {
+      setDetailLoading(false);
+    }
   };
 
-  const copySecret = async (secret: string) => {
-    await navigator.clipboard.writeText(secret);
-    message.success('已复制到剪贴板');
+  const handleDownload = async (merchant: Merchant, type: 1 | 2, part: 'public' | 'private') => {
+    try {
+      await downloadMerchantKey(merchant, type, part);
+      message.success('密钥文件已下载');
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : '下载失败');
+    }
   };
 
   const columns: ColumnsType<Merchant> = [
-    { title: '商户名称', dataIndex: 'name', width: 150 },
-    { title: 'AppId', dataIndex: 'appId', width: 160 },
-    { title: '费率', dataIndex: 'feeRate', width: 100, render: (v: number) => formatFeeRate(v) },
-    { title: '联系人', dataIndex: 'contactName', width: 100 },
-    { title: '联系邮箱', dataIndex: 'contactEmail', ellipsis: true },
-    { title: '余额', dataIndex: 'balanceFen', width: 130, render: (v: number) => formatYuan(v) },
+    { title: '商户编号', dataIndex: 'merchantNo', width: 190 },
+    { title: '商户名称', dataIndex: 'name', width: 140 },
+    { title: '联系人', dataIndex: 'contact', width: 90 },
+    { title: '联系电话', dataIndex: 'phone', width: 120 },
+    { title: 'AppId', dataIndex: 'appId', width: 150 },
+    { title: '费率', dataIndex: 'feeRate', width: 90, render: (v: number) => formatFeeRate(v) },
     { title: '状态', dataIndex: 'status', width: 90, render: (s: MerchantStatus) => <MerchantStatusTag status={s} /> },
+    {
+      title: '审核时间',
+      dataIndex: 'auditTime',
+      width: 165,
+      render: (v?: string) => (v ? formatDateTime(v) : '-'),
+    },
     { title: '创建时间', dataIndex: 'createdAt', width: 165, render: (v: string) => formatDateTime(v) },
     {
       title: '操作',
       key: 'action',
-      width: 240,
+      width: 260,
       render: (_, record) => (
-        <Space onClick={(e) => e.stopPropagation()}>
+        <Space onClick={(e) => e.stopPropagation()} size={4}>
           <Tooltip title={isAdmin ? '' : '仅管理员可操作'}>
             <Button type="link" size="small" style={{ padding: 0 }} disabled={!isAdmin} onClick={() => openEdit(record)}>
               编辑
             </Button>
           </Tooltip>
-          <a onClick={() => { setSecretTarget(record); setSecretVisible(false); }}>查看密钥</a>
-          <Tooltip title={isAdmin ? '' : '仅管理员可操作'}>
-            <Button type="link" size="small" style={{ padding: 0 }} disabled={!isAdmin} onClick={() => handleResetSecret(record)}>
-              重置密钥
-            </Button>
-          </Tooltip>
-          <Tooltip title={isAdmin ? '' : '仅管理员可操作'}>
-            <Button type="link" size="small" style={{ padding: 0 }} disabled={!isAdmin} onClick={() => handleToggle(record)}>
-              {record.status === 'ACTIVE' ? '停用' : '启用'}
-            </Button>
-          </Tooltip>
+          {record.status === 0 && (
+            <Tooltip title={isAdmin ? '' : '仅管理员可操作'}>
+              <Button
+                type="link"
+                size="small"
+                style={{ padding: 0 }}
+                disabled={!isAdmin}
+                onClick={() => {
+                  auditForm.resetFields();
+                  setAuditTarget(record);
+                }}
+              >
+                审核
+              </Button>
+            </Tooltip>
+          )}
+          {(record.status === 1 || record.status === 2) && (
+            <Tooltip title={isAdmin ? '' : '仅管理员可操作'}>
+              <Button
+                type="link"
+                size="small"
+                style={{ padding: 0 }}
+                disabled={!isAdmin}
+                onClick={() => handleToggle(record)}
+              >
+                {record.status === 1 ? '停用' : '启用'}
+              </Button>
+            </Tooltip>
+          )}
+          <a onClick={() => void openDetail(record)}>详情/密钥</a>
         </Space>
       ),
     },
@@ -239,11 +334,11 @@ export default function MerchantListPage() {
         <Form.Item name="name" label="名称">
           <Input placeholder="支持模糊匹配" allowClear style={{ width: 180 }} />
         </Form.Item>
-        <Form.Item name="appId" label="AppId">
-          <Input placeholder="app_ 开头" allowClear style={{ width: 180 }} />
-        </Form.Item>
         <Form.Item name="status" label="状态">
           <Select placeholder="全部状态" options={STATUS_OPTIONS} allowClear style={{ width: 120 }} />
+        </Form.Item>
+        <Form.Item name="createdAtRange" label="创建时间">
+          <DatePicker.RangePicker style={{ width: 250 }} />
         </Form.Item>
         <Form.Item>
           <Space>
@@ -263,7 +358,7 @@ export default function MerchantListPage() {
         columns={columns}
         dataSource={data}
         pagination={pagination}
-        scroll={{ x: 1250 }}
+        scroll={{ x: 1450 }}
       />
 
       <Modal
@@ -283,21 +378,18 @@ export default function MerchantListPage() {
           <Form.Item name="name" label="商户名称" rules={[{ required: true, message: '请输入商户名称' }]}>
             <Input placeholder="商户名称" />
           </Form.Item>
-          <Form.Item name="contactName" label="联系人" rules={[{ required: true, message: '请输入联系人' }]}>
+          <Form.Item name="contact" label="联系人" rules={[{ required: true, message: '请输入联系人' }]}>
             <Input placeholder="联系人姓名" />
           </Form.Item>
+          <Form.Item name="phone" label="联系电话" rules={[{ required: true, message: '请输入联系电话' }]}>
+            <Input placeholder="13800000000" />
+          </Form.Item>
           <Form.Item
-            name="contactEmail"
+            name="email"
             label="联系邮箱"
-            rules={[
-              { required: true, message: '请输入邮箱' },
-              { type: 'email', message: '邮箱格式不正确' },
-            ]}
+            rules={[{ type: 'email', message: '邮箱格式不正确' }]}
           >
             <Input placeholder="name@merchant.com" />
-          </Form.Item>
-          <Form.Item name="contactPhone" label="联系电话" rules={[{ required: true, message: '请输入联系电话' }]}>
-            <Input placeholder="13800000000" />
           </Form.Item>
           <Form.Item
             name="feeRatePercent"
@@ -307,45 +399,95 @@ export default function MerchantListPage() {
           >
             <InputNumber style={{ width: '100%' }} min={0} max={100} precision={2} placeholder="0.60" />
           </Form.Item>
-          <Form.Item name="status" label="状态" rules={[{ required: true, message: '请选择状态' }]}>
-            <Select options={STATUS_OPTIONS} />
+          <Form.Item name="remark" label="备注">
+            <Input.TextArea placeholder="备注（可选）" rows={2} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={`审核商户 - ${auditTarget?.name ?? ''}`}
+        open={auditTarget !== null}
+        okText="审核通过"
+        cancelText="审核拒绝"
+        okButtonProps={{ type: 'primary' }}
+        onCancel={() => void handleAudit(false)}
+        onOk={() => void handleAudit(true)}
+        destroyOnClose
+      >
+        <Typography.Paragraph type="secondary">
+          审核通过后将生成商户密钥对与平台密钥对；拒绝后该商户无法再次编辑提交。
+        </Typography.Paragraph>
+        <Form<AuditFormValues> form={auditForm} layout="vertical">
+          <Form.Item name="remark" label="审核备注">
+            <Input.TextArea placeholder="审核备注（可选）" rows={3} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Drawer
-        title={`密钥信息 - ${secretTarget?.name ?? ''}`}
-        width={480}
-        open={secretTarget !== null}
-        onClose={() => setSecretTarget(null)}
+        title={`商户详情 - ${detailTarget?.name ?? ''}`}
+        width={560}
+        open={detailTarget !== null}
+        onClose={() => setDetailTarget(null)}
+        loading={detailLoading && detailTarget === null}
         destroyOnClose
       >
-        {secretTarget && (
+        {detailTarget && (
           <>
+            <Typography.Paragraph>
+              <Typography.Text type="secondary">商户编号</Typography.Text>
+              <br />
+              <Typography.Text code>{detailTarget.merchantNo}</Typography.Text>
+            </Typography.Paragraph>
             <Typography.Paragraph>
               <Typography.Text type="secondary">AppId</Typography.Text>
               <br />
-              <Space>
-                <Typography.Text code>{secretTarget.appId}</Typography.Text>
-                <a onClick={() => void copySecret(secretTarget.appId)}>复制</a>
-              </Space>
+              <Typography.Text code>{detailTarget.appId}</Typography.Text>
             </Typography.Paragraph>
             <Typography.Paragraph>
-              <Typography.Text type="secondary">AppSecret</Typography.Text>
+              <Typography.Text type="secondary">费率</Typography.Text>
               <br />
-              <Space>
-                <Typography.Text code>
-                  {secretVisible ? secretTarget.appSecret : '•'.repeat(Math.min(secretTarget.appSecret.length, 20))}
-                </Typography.Text>
-                <a onClick={() => setSecretVisible((v) => !v)} aria-label="切换密钥显示">
-                  {secretVisible ? <EyeInvisibleOutlined /> : <EyeOutlined />}
-                </a>
-                {secretVisible && <a onClick={() => void copySecret(secretTarget.appSecret)}>复制</a>}
-              </Space>
+              {formatFeeRate(detailTarget.feeRate)}
             </Typography.Paragraph>
-            <Typography.Text type="warning">
-              请妥善保管密钥，泄露请立即重置。重置后旧密钥立即失效。
-            </Typography.Text>
+            <Typography.Title level={5} style={{ marginTop: 24 }}>
+              密钥对
+            </Typography.Title>
+            {(detailTarget.keyPairs ?? []).length === 0 && (
+              <Typography.Text type="secondary">暂无密钥对（商户审核通过后自动生成）</Typography.Text>
+            )}
+            {(detailTarget.keyPairs ?? []).map((pair) => (
+              <div key={pair.type} style={{ marginBottom: 16, padding: 12, background: '#fafafa', borderRadius: 6 }}>
+                <Space style={{ marginBottom: 8 }}>
+                  <Typography.Text strong>{pair.typeDesc}</Typography.Text>
+                  <Typography.Text type="secondary">创建于 {formatDateTime(pair.createdAt)}</Typography.Text>
+                </Space>
+                <Typography.Paragraph code style={{ wordBreak: 'break-all', marginBottom: 8 }}>
+                  {pair.publicKey}
+                </Typography.Paragraph>
+                <Space>
+                  <Button size="small" onClick={() => void handleDownload(detailTarget, pair.type, 'public')}>
+                    下载公钥
+                  </Button>
+                  {pair.hasPrivateKey ? (
+                    <Popconfirm
+                      title="确认下载私钥？"
+                      description="私钥仅平台留存，请妥善保管下载的文件，泄露可能导致资金风险。"
+                      okText="仍要下载"
+                      okButtonProps={{ danger: true }}
+                      cancelText="取消"
+                      onConfirm={() => void handleDownload(detailTarget, pair.type, 'private')}
+                    >
+                      <Button size="small" danger>
+                        下载私钥
+                      </Button>
+                    </Popconfirm>
+                  ) : (
+                    <Typography.Text type="secondary">无私钥</Typography.Text>
+                  )}
+                </Space>
+              </div>
+            ))}
           </>
         )}
       </Drawer>

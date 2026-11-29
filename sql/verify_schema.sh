@@ -23,7 +23,7 @@ for f in "$SQL_DIR"/*.sql; do
   DB="verify_${b}"
   echo "==> 校验 $b -> 临时库 $DB"
   $MYSQL $CONN -e "DROP DATABASE IF EXISTS \`${DB}\`; CREATE DATABASE \`${DB}\` DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_general_ci;"
-  sed -e 's/`pay_order`/`'"${DB}"'/g' -e 's/`pay_merchant`/`'"${DB}"'/g' "$f" | $MYSQL $CONN
+  sed -e 's/`pay_order`/`'"${DB}"'/g' -e 's/`pay_merchant`/`'"${DB}"'/g' -e 's/`pay_user`/`'"${DB}"'/g' "$f" | $MYSQL $CONN
   echo "==> SHOW WARNINGS"
   $MYSQL $CONN "$DB" -e "SHOW WARNINGS;"
   echo "==> SHOW CREATE TABLE 抽查"

@@ -1,4 +1,4 @@
-import { ConfigProvider } from 'antd';
+import { App as AntdApp, ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { Navigate, RouterProvider, createBrowserRouter, useRoutes } from 'react-router-dom';
 import type { RouteObject } from 'react-router-dom';
@@ -10,6 +10,7 @@ import DashboardPage from '@/pages/dashboard/DashboardPage';
 import OrderListPage from '@/pages/orders/OrderListPage';
 import RefundListPage from '@/pages/refunds/RefundListPage';
 import UserListPage from '@/pages/users/UserListPage';
+import CustomerUserListPage from '@/pages/users/CustomerUserListPage';
 import MerchantListPage from '@/pages/merchants/MerchantListPage';
 import ChannelListPage from '@/pages/channels/ChannelListPage';
 import SystemSettingsPage from '@/pages/settings/SystemSettingsPage';
@@ -29,6 +30,7 @@ const pageMap: Record<string, React.ReactNode> = {
   订单管理: <OrderListPage />,
   退款管理: <RefundListPage />,
   用户管理: <UserListPage />,
+  普通用户: <CustomerUserListPage />,
   商户管理: <MerchantListPage />,
   渠道管理: <ChannelListPage />,
   系统设置: <SystemSettingsPage />,
@@ -91,7 +93,9 @@ const router = createBrowserRouter([
 export default function App() {
   return (
     <ConfigProvider locale={zhCN}>
-      <RouterProvider router={router} />
+      <AntdApp>
+        <RouterProvider router={router} />
+      </AntdApp>
     </ConfigProvider>
   );
 }

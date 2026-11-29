@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
  */
 public record OrderPageQuery(
         String orderNo,
-        Long merchantId,
+        Integer merchantNo,
         String outTradeNo,
         Integer status,
         Integer payChannel,

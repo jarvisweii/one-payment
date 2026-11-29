@@ -1,3 +1,4 @@
+import { httpRequest } from '@/api/http';
 import { request } from '@/api/client';
 import type { PageResponse } from '@/types/common';
 import type {
@@ -10,12 +11,27 @@ import type {
 } from '@/types/order';
 import type { Refund } from '@/types/refund';
 
+/** 对接订单服务真实接口：直接返回 PageResponse（无 ApiResponse 信封），其余字段 undefined 不传 */
 export function pageOrders(query: OrderPageQuery): Promise<PageResponse<Order>> {
-  return request<PageResponse<Order>>('/api/orders', { params: { ...query } });
+  return httpRequest<PageResponse<Order>>('/api/v1/admin/orders', {
+    params: {
+      page: query.page,
+      size: query.size,
+      orderNo: query.orderNo,
+      merchantNo: query.merchantNo,
+      status: query.status,
+      payChannel: query.payChannel,
+      subject: query.subject,
+      channelOrderNo: query.channelOrderNo,
+      createdAtFrom: query.createdAtFrom,
+      createdAtTo: query.createdAtTo,
+    },
+    raw: true,
+  });
 }
 
 export function getOrder(orderNo: string): Promise<Order> {
-  return request<Order>(`/api/orders/${orderNo}`);
+  return httpRequest<Order>(`/api/v1/orders/${orderNo}`);
 }
 
 export function closeOrder(params: CloseOrderParams): Promise<Order> {

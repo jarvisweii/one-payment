@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 创建订单请求（POST /api/v1/orders 与批量端点入参元素）。
- * <p>本类自带公共字段（merchantId/outTradeNo/amount/notifyUrl），不继承任何基类；
+ * <p>本类自带公共字段（merchantNo/outTradeNo/amount/notifyUrl），不继承任何基类；
  * 类型由端点本身确定，请求体不含订单类型字段，走普通 POJO 反序列化。</p>
  */
 @Schema(description = "创建订单请求")
@@ -26,12 +26,11 @@ import lombok.NoArgsConstructor;
 public class OrderCreateReqDTO {
 
     /**
-     * 商户ID
+     * 商户编号
      */
     @NotNull(message = "不能为空")
-    @Positive(message = "必须大于0")
-    @Schema(description = "商户ID")
-    private Long merchantId;
+    @Schema(description = "商户编号")
+    private Integer merchantNo;
 
     /**
      * 商户订单号（商户侧业务单号，幂等键组成部分）
@@ -97,7 +96,7 @@ public class OrderCreateReqDTO {
      * <p>输入侧组装属于 DTO 职责，不走 MapStruct——充血模型构造私有，转换器无法直接构造。</p>
      */
     public Order toDomain() {
-        return Order.create(getMerchantId(), getOutTradeNo(), payChannel, payType,
+        return Order.create(getMerchantNo(), getOutTradeNo(), payChannel, payType,
                 getAmount(), subject, getNotifyUrl(), currency, expireTime);
     }
 }

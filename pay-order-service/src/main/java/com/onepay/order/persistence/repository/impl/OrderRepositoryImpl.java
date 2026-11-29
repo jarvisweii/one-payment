@@ -47,24 +47,24 @@ public class OrderRepositoryImpl implements OrderRepository {
     }
 
     @Override
-    public Optional<OrderEntity> findByMerchantAndOutTradeNo(Long merchantId, String outTradeNo) {
+    public Optional<OrderEntity> findByMerchantNoAndOutTradeNo(Integer merchantNo, String outTradeNo) {
         return Optional.ofNullable(orderMapper.selectOne(
                 new LambdaQueryWrapper<OrderEntity>()
-                        .eq(OrderEntity::getMerchantId, merchantId)
+                        .eq(OrderEntity::getMerchantNo, merchantNo)
                         .eq(OrderEntity::getOutTradeNo, outTradeNo)));
     }
 
     @Override
-    public boolean existsByMerchantAndOutTradeNo(Long merchantId, String outTradeNo) {
+    public boolean existsByMerchantNoAndOutTradeNo(Integer merchantNo, String outTradeNo) {
         return orderMapper.selectCount(new LambdaQueryWrapper<OrderEntity>()
-                .eq(OrderEntity::getMerchantId, merchantId)
+                .eq(OrderEntity::getMerchantNo, merchantNo)
                 .eq(OrderEntity::getOutTradeNo, outTradeNo)) > 0;
     }
 
     @Override
-    public List<String> existsAnyByMerchantAndOutTradeNos(Long merchantId, List<String> outTradeNos) {
+    public List<String> existsAnyByMerchantNoAndOutTradeNos(Integer merchantNo, List<String> outTradeNos) {
         List<OrderEntity> entities = orderMapper.selectList(Wrappers.lambdaQuery(OrderEntity.class)
-                .eq(OrderEntity::getMerchantId, merchantId)
+                .eq(OrderEntity::getMerchantNo, merchantNo)
                 .in(OrderEntity::getOutTradeNo, outTradeNos)
         );
 
@@ -79,7 +79,7 @@ public class OrderRepositoryImpl implements OrderRepository {
     public Page<OrderEntity> page(long page, long size, OrderPageQuery query) {
         LambdaQueryWrapper<OrderEntity> wrapper = new LambdaQueryWrapper<OrderEntity>()
                 .eq(query.orderNo() != null, OrderEntity::getOrderNo, query.orderNo())
-                .eq(query.merchantId() != null, OrderEntity::getMerchantId, query.merchantId())
+                .eq(query.merchantNo() != null, OrderEntity::getMerchantNo, query.merchantNo())
                 .eq(query.outTradeNo() != null, OrderEntity::getOutTradeNo, query.outTradeNo())
                 .eq(query.status() != null, OrderEntity::getStatus, query.status())
                 .eq(query.payChannel() != null, OrderEntity::getPayChannel, query.payChannel())

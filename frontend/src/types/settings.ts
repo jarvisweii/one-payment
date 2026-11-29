@@ -1,10 +1,10 @@
-import type { PayChannel } from './order';
+import type { MockPayChannel } from './order';
 
 export interface SystemSettings {
   platformName: string;
   logoText: string;
   serviceEmail: string;
-  defaultChannel: PayChannel;
+  defaultChannel: MockPayChannel;
   orderTimeoutMinutes: number;
   refundReview: boolean;
   loginMaxFailures: number;

@@ -24,3 +24,6 @@ buildNumber.properties
 node_modules/
 dist/
 *.local
+
+# IDE
+.idea/

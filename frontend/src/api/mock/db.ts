@@ -1,13 +1,23 @@
 import type { Merchant } from '@/types/merchant';
 import type { Channel } from '@/types/channel';
 import type { User } from '@/types/user';
-import type { Order, PayChannel } from '@/types/order';
+import type { MockPayChannel, Order } from '@/types/order';
 import type { Refund } from '@/types/refund';
 import type { SystemSettings } from '@/types/settings';
 import type { OperationLog } from '@/types/log';
 
+export interface MockMerchantKeyPair {
+  merchantNo: number;
+  type: 1 | 2;
+  publicKey: string;
+  hasPrivateKey: boolean;
+  createdAt: string;
+}
+
 export const db = {
   merchants: [] as Merchant[],
+  /** 商户密钥对存储，按 merchantNo 关联 */
+  merchantKeyPairs: [] as MockMerchantKeyPair[],
   channels: [] as Channel[],
   users: [] as User[],
   orders: [] as Order[],
@@ -42,30 +52,58 @@ function pad(n: number, width: number): string {
 }
 
 function seedMerchants(): void {
-  const rows: Array<[string, string, string, string, number, number]> = [
-    ['星辰电商', '李星河', 'li@xingchen.com', '13800000001', 60, 12_800_000],
-    ['云上旅行', '王云', 'wang@yunlv.com', '13800000002', 55, 8_540_000],
-    ['便利蜂小店', '赵敏', 'zhao@bianlifeng.com', '13800000003', 38, 3_210_000],
+  const rows: Array<[string, string, string, string, number, Merchant['status']]> = [
+    // name, contact, email, phone, feeRate(万分比), status
+    ['星辰电商', '李星河', 'li@xingchen.com', '13800000001', 60, 1],
+    ['云上旅行', '王云', 'wang@yunlv.com', '13800000002', 55, 1],
+    ['便利蜂小店', '赵敏', 'zhao@bianlifeng.com', '13800000003', 38, 0],
+    ['麦香烘焙坊', '陈小麦', 'chen@maixiang.com', '13800000004', 45, 2],
   ];
-  rows.forEach(([name, contact, email, phone, feeRate, balance], i) => {
+  rows.forEach(([name, contact, email, phone, feeRate, status], i) => {
+    const createdAt = daysAgoAt(120 + i * 30, 9, 30);
     db.merchants.push({
-      id: `M${pad(1001 + i, 4)}`,
+      id: 1001 + i,
+      merchantNo: 20250101 + i * 137,
       name,
-      appId: `app_${pad(1000000000 + i * 7919, 10)}`,
-      appSecret: `sk_${pad(9876543210 + i * 123456, 16)}`,
-      contactName: contact,
-      contactEmail: email,
-      contactPhone: phone,
+      contact,
+      phone,
+      email,
       feeRate,
-      status: 'ACTIVE',
-      balanceFen: balance,
-      createdAt: daysAgoAt(120 + i * 30, 9, 30),
+      appId: `app_${pad(1000000000 + i * 7919, 10)}`,
+      status,
+      statusDesc: status === 1 ? '启用' : status === 0 ? '待审核' : '禁用',
+      auditTime: status === 1 || status === 2 ? daysAgoAt(118 + i * 30, 10, 15) : undefined,
+      auditBy: status === 1 || status === 2 ? 'admin' : undefined,
+      createdAt,
+      updatedAt: daysAgoAt(30 + i, 9, 30),
     });
+    if (status === 1) {
+      seedKeyPairs(db.merchants[i]);
+    }
   });
 }
 
+function seedKeyPairs(merchant: Merchant): void {
+  db.merchantKeyPairs.push(
+    {
+      merchantNo: merchant.merchantNo,
+      type: 1,
+      publicKey: `MOCK-RSA2048-PUBLIC-${merchant.merchantNo}-M`,
+      hasPrivateKey: true,
+      createdAt: merchant.createdAt,
+    },
+    {
+      merchantNo: merchant.merchantNo,
+      type: 2,
+      publicKey: `MOCK-RSA2048-PUBLIC-${merchant.merchantNo}-P`,
+      hasPrivateKey: true,
+      createdAt: merchant.createdAt,
+    },
+  );
+}
+
 function seedChannels(): void {
-  const rows: Array<[PayChannel, string, boolean, number, boolean, boolean, boolean]> = [
+  const rows: Array<[MockPayChannel, string, boolean, number, boolean, boolean, boolean]> = [
     ['WECHAT', '微信支付', true, 40, true, true, true],
     ['ALIPAY', '支付宝', true, 35, true, true, true],
     ['UNIONPAY', '银联', true, 25, true, true, false],
@@ -116,7 +154,7 @@ const SUBJECTS = ['会员月卡', '会员年卡', '商品订单', '充值套餐'
 /** 数值状态分布：多数支付成功，混合其余终态/中间态（对齐 OrderStatus 0-6） */
 const STATUS_PLAN: number[] = [2, 2, 2, 2, 2, 2, 2, 0, 3, 4, 6, 5];
 
-const CHANNEL_PLAN: PayChannel[] = ['WECHAT', 'ALIPAY', 'UNIONPAY', 'SANDBOX'];
+const CHANNEL_PLAN: MockPayChannel[] = ['WECHAT', 'ALIPAY', 'UNIONPAY', 'SANDBOX'];
 
 const PAY_TYPE_PLAN: number[] = [1, 2, 3];
 
@@ -141,9 +179,9 @@ function seedOrders(): void {
     const order: Order = {
       orderNo: `ORD${formatDay(createdAt)}${pad(i + 1, 4)}`,
       outTradeNo: `OT${pad(900000000 + i, 12)}`,
-      merchantId: Number(merchant.id.slice(1)),
+      merchantNo: merchant.merchantNo,
       merchantName: merchant.name,
-      payChannel,
+      payChannel: payChannel as unknown as Order['payChannel'],
       payType,
       status,
       statusDesc: '',
@@ -151,7 +189,6 @@ function seedOrders(): void {
       refundAmount,
       currency: 'CNY',
       subject: SUBJECTS[i % SUBJECTS.length],
-      clientIp: `10.20.${i % 8}.${((i * 7) % 250) + 1}`,
       notifyUrl: 'https://api.merchant.example.com/pay/notify',
       channelOrderNo: paid ? `4200${pad(100000000000 + i * 17, 16)}` : '',
       errCode: status === 3 ? 'CHANNEL_DECLINED' : undefined,

@@ -1,4 +1,4 @@
-import type { PayChannel } from './order';
+import type { MockPayChannel } from './order';
 
 export interface ChannelConfig {
   appId?: string;
@@ -7,7 +7,7 @@ export interface ChannelConfig {
 }
 
 export interface Channel {
-  code: PayChannel;
+  code: MockPayChannel;
   name: string;
   enabled: boolean;
   weight: number;
@@ -16,7 +16,7 @@ export interface Channel {
 }
 
 export interface UpdateChannelParams {
-  code: PayChannel;
+  code: MockPayChannel;
   enabled: boolean;
   weight: number;
   config: ChannelConfig;

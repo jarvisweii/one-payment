@@ -16,7 +16,7 @@ class OrderBatchCreateReqDTOTest {
 
     private OrderCreateReqDTO req(String outTradeNo) {
         return OrderCreateReqDTO.builder()
-                .merchantId(1L).outTradeNo(outTradeNo).amount(100L)
+                .merchantNo(202610251).outTradeNo(outTradeNo).amount(100L)
                 .payChannel(1).payType(2).subject("测试商品")
                 .build();
     }
@@ -39,7 +39,7 @@ class OrderBatchCreateReqDTOTest {
     void toDomainShouldPropagateFactoryValidationFailure() {
         // 元素金额非法时，toDomains 委托工厂抛 3004（防御口径：service 前置校验外的兜底）
         var batch = new OrderBatchCreateReqDTO(List.of(req("OUT-1"),
-                OrderCreateReqDTO.builder().merchantId(1L).outTradeNo("OUT-2")
+                OrderCreateReqDTO.builder().merchantNo(202610251).outTradeNo("OUT-2")
                         .amount(Order.MAX_AMOUNT + 1)
                         .payChannel(1).payType(2).subject("测试商品").build()));
 

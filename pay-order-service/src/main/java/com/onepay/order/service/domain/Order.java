@@ -21,7 +21,7 @@ public class Order {
 
     private Long id;
     private String orderNo;
-    private Long merchantId;
+    private Integer merchantNo;
     private String outTradeNo;
     private Integer payChannel;
     private Integer payType;
@@ -44,11 +44,11 @@ public class Order {
     /**
      * 创建待支付订单：承载全部创建校验与默认值。
      */
-    public static Order create(Long merchantId, String outTradeNo, Integer payChannel, Integer payType,
+    public static Order create(Integer merchantNo, String outTradeNo, Integer payChannel, Integer payType,
                                       Long amount, String subject, String notifyUrl,
                                       String currency, LocalDateTime expireTime) {
-        if (merchantId == null || merchantId <= 0) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "merchantId非法");
+        if (merchantNo == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "merchantNo非法");
         }
         if (outTradeNo == null || outTradeNo.isBlank()) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "outTradeNo不能为空");
@@ -71,7 +71,7 @@ public class Order {
 
         Order order = new Order();
         order.orderNo = OrderNoGenerator.generate();
-        order.merchantId = merchantId;
+        order.merchantNo = merchantNo;
         order.outTradeNo = outTradeNo;
         order.payChannel = payChannel;
         order.payType = payType;
@@ -93,7 +93,7 @@ public class Order {
      * <p>不做创建校验、不生成单号，所有字段（含 null）原样赋值；
      * 状态由调用方经 {@link OrderStatus#fromCode(Integer)} 还原后传入。</p>
      */
-    public static Order restore(Long id, String orderNo, Long merchantId, String outTradeNo,
+    public static Order restore(Long id, String orderNo, Integer merchantNo, String outTradeNo,
                                        Integer payChannel, Integer payType, OrderStatus status,
                                        Long amount, Long refundAmount, String currency, String subject,
                                        String notifyUrl, String channelOrderNo,
@@ -102,7 +102,7 @@ public class Order {
         Order order = new Order();
         order.id = id;
         order.orderNo = orderNo;
-        order.merchantId = merchantId;
+        order.merchantNo = merchantNo;
         order.outTradeNo = outTradeNo;
         order.payChannel = payChannel;
         order.payType = payType;
@@ -135,8 +135,8 @@ public class Order {
         return orderNo;
     }
 
-    public Long getMerchantId() {
-        return merchantId;
+    public Integer getMerchantNo() {
+        return merchantNo;
     }
 
     public String getOutTradeNo() {

@@ -4,7 +4,7 @@
 --   · t_order 订单：状态 0-待支付 1-支付中 2-支付成功 3-支付失败 4-已关闭 5-已全额退款 6-已部分退款
 --     （5/6 退款态保留作为表结构兼容；refund_amount 累计退款字段同步保留）；
 --   · t_channel_callback 渠道回调流水：当前支付回调，退款/代付回调预留。
--- 幂等键：订单表维护 uk_merchant_out_trade(merchant_id, out_trade_no)，同商户内商户单号唯一。
+-- 幂等键：订单表维护 uk_merchant_out_trade(merchant_no, out_trade_no)，同商户内商户单号唯一。
 -- 渠道回调流水 t_channel_callback 与订单表无关，保持原样。
 
 CREATE DATABASE IF NOT EXISTS `pay_order` DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_general_ci;
@@ -15,7 +15,7 @@ USE `pay_order`;
 CREATE TABLE `t_order` (
   `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   `order_no` VARCHAR(50) NOT NULL DEFAULT '' COMMENT '平台订单号，全局唯一（P 前缀）',
-  `merchant_id` BIGINT NOT NULL DEFAULT 0 COMMENT '商户ID',
+  `merchant_no` INT NOT NULL DEFAULT 0 COMMENT '商户编号，关联 t_merchant.merchant_no',
   `out_trade_no` VARCHAR(64) NOT NULL DEFAULT '' COMMENT '商户订单号（同商户内唯一）',
   `amount` BIGINT NOT NULL DEFAULT 0 COMMENT '订单金额，单位分',
   `currency` VARCHAR(8) NOT NULL DEFAULT 'CNY' COMMENT '币种，三位货币代码',
@@ -36,10 +36,10 @@ CREATE TABLE `t_order` (
   `deleted_at` DATETIME NULL DEFAULT NULL COMMENT '删除时间，NULL表示未删除',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_order_no` (`order_no`),
-  UNIQUE KEY `uk_merchant_out_trade` (`merchant_id`, `out_trade_no`),
+  UNIQUE KEY `uk_merchant_out_trade` (`merchant_no`, `out_trade_no`),
   KEY `idx_channel_order_no` (`channel_order_no`),
-  KEY `idx_merchant_created` (`merchant_id`, `created_at`),
-  KEY `idx_merchant_status_created` (`merchant_id`, `status`, `created_at`),
+  KEY `idx_merchant_created` (`merchant_no`, `created_at`),
+  KEY `idx_merchant_status_created` (`merchant_no`, `status`, `created_at`),
   KEY `idx_channel_pay_time` (`pay_channel`, `pay_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='聚合支付-订单表';
 

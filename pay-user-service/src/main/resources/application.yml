@@ -1,0 +1,26 @@
+server:
+  port: 8082
+
+spring:
+  profiles:
+    active: dev
+  application:
+    name: pay-user-service
+
+# Profile 约定：
+# - 本文件只放无环境差异项；
+# - 不设默认 active profile，启动必须显式指定 --spring.profiles.active=xxx；
+# - 敏感配置一律 ${ENV_VAR} 占位，禁止明文入库。
+
+mybatis-plus:
+  configuration:
+    # SQL 日志走 slf4j
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+    # camelCase <-> snake_case 自动映射（默认开启，显式声明便于阅读）
+    map-underscore-to-camel-case: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html

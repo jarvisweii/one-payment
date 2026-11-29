@@ -29,9 +29,9 @@
 ### 分表定案（2026-10-23；2026-10-23 二次收口：仅保留订单域）
 - **单表（当前）**：仅 `t_order` 承载订单全部字段（公共字段与专属字段同表），持久化实体 `OrderEntity` + `OrderMapper`（提供 `lockByOrderNo`，SELECT ... FOR UPDATE）。代付/退款表已随功能删除，后续重新设计时按同规范新增。
 - **单状态**：`status` 即订单域状态机（0-6），无跨类型公共状态、无 `toCommonCode()` 映射；领域枚举 code 与列值一一对应。5/6 退款态与 `refund_amount` 列保留作为表结构兼容。
-- **单表读写**：repository 暴露 `save(entity)` / `update(entity)` / `findByOrderNo` / `findByMerchantAndOutTradeNo` / `lockByOrderNo` / `existsByMerchantAndOutTradeNo` / `page(page,size,merchantId,status)`；分页为单表过滤（merchantId/status 可空，status 原样精确匹配，created_at 倒序）。
-- **幂等键**：`uk_order_no(order_no)` 与 `uk_merchant_out_trade(merchant_id, out_trade_no)`；查重/回查均在该表内按 (merchantId, outTradeNo) 进行。
-- **创建幂等重放（W5b，API-03，单笔创建）**：同一 (merchantId, outTradeNo) 重复创建时按**载荷一致性**分流——关键字段一致 → 返回首次创建的订单（200，平台单号/域状态取已存在记录，不新建、不报冲突）；不一致 → 维持业务冲突码 3003。关键字段：amount/currency(空→CNY)/notifyUrl(空→"")/payChannel/payType/subject。**并发兜底**：`save` 捕获 `DuplicateKeyException` 后按幂等键回查，同载荷返回原单、异载荷抛冲突；查不到时维持 SystemException。**批量不重放**：`createBatch` 重复单号仍整批 3003 失败（预检即整批拒绝）。
+- **单表读写**：repository 暴露 `save(entity)` / `update(entity)` / `findByOrderNo` / `findByMerchantNoAndOutTradeNo` / `lockByOrderNo` / `existsByMerchantNoAndOutTradeNo` / `page(page,size,merchantNo,status)`；分页为单表过滤（merchantNo/status 可空，status 原样精确匹配，created_at 倒序）。
+- **幂等键**：`uk_order_no(order_no)` 与 `uk_merchant_out_trade(merchant_no, out_trade_no)`；查重/回查均在该表内按 (merchantNo, outTradeNo) 进行。
+- **创建幂等重放（W5b，API-03，单笔创建）**：同一 (merchantNo, outTradeNo) 重复创建时按**载荷一致性**分流——关键字段一致 → 返回首次创建的订单（200，平台单号/域状态取已存在记录，不新建、不报冲突）；不一致 → 维持业务冲突码 3003。关键字段：amount/currency(空→CNY)/notifyUrl(空→"")/payChannel/payType/subject。**并发兜底**：`save` 捕获 `DuplicateKeyException` 后按幂等键回查，同载荷返回原单、异载荷抛冲突；查不到时维持 SystemException。**批量不重放**：`createBatch` 重复单号仍整批 3003 失败（预检即整批拒绝）。
 - **单号**：订单号（P 前缀）即 order_no；`OrderNoGenerator` 另保留 T/R 前缀常量作为未来代付/退款重启时的单号扩展，查询侧已不再做前缀路由。
 - **查询组装单源**：`toQueryDTO` / `toQuerySimpleDTO` 均以单个实体为源，status/statusDesc 直接取自该实体。
 
@@ -44,14 +44,14 @@
 | POST | `/api/v1/orders` | `OrderCreateReqDTO` | `ApiResponse<OrderCreateRespDTO>` | `OrderService.create` |
 | POST | `/api/v1/orders/batch` | `OrderBatchCreateReqDTO` | `ApiResponse<OrderBatchCreateRespDTO>` | `OrderService.createBatch` |
 | GET | `/api/v1/orders/{orderNo}` | 路径单号（纯订单口径，不做前缀路由；查不到 3001） | `ApiResponse<OrderQueryRespDTO>` | `OrderService.findByOrderNo` |
-| GET | `/api/v1/orders` | `merchantId`/`status` 可空 + `page`/`size`（无 orderType） | `PageResponse<OrderQueryRespDTO>` | `OrderService.page` |
+| GET | `/api/v1/orders` | `merchantNo`/`status` 可空 + `page`/`size`（无 orderType） | `PageResponse<OrderQueryRespDTO>` | `OrderService.page` |
 
 > 代付/退款创建端点（`/api/v1/payout-orders`、`/api/v1/refund-orders`）与代付运维端点（`/api/v1/payouts-ops/**`）已随功能整域删除，后续重新设计时再新增。
 
 - **创建分离**：类型由端点签名（具体子 DTO）确定，请求体不再需要 orderType；响应仍为统一扁平 `OrderCreateRespDTO`。批量仅创建订单，元素同样不含 orderType。回调 `/api/v1/callbacks` 保留（当前仅处理支付回调）。
-- **查询归域（2026-10-23 合并后）**：查询不再是"统一编排"，而是订单域自身能力——单查/分页直接委托 `OrderService.findByOrderNo/page`，出参为 `OrderQueryRespDTO`；分页按 `t_order` 单表过滤（merchantId/status 可空，created_at 倒序），**无 orderType 参数**。单号不做前缀路由，查不到即 3001；越权同样按 3001 返回（防单号探测）。原统一查询响应（订单类型 + 订单子视图包装）与 "T/R 暂未提供" 分支已随统一查询层一并删除。
-- **创建 DTO 无继承**：创建 DTO 独立持有公共字段（merchantId/outTradeNo/amount/notifyUrl 与 JSR-380 注解），**无继承、无 @SuperBuilder，无 orderType 字段及 `@JsonTypeInfo`/`@JsonSubTypes`**；反序列化为普通 POJO 绑定。当前仅 `OrderCreateReqDTO`。
-- **商户隔离（口径不变）**：创建/批量 body merchantId 必须等于认证商户（1003，批量逐元素）；分页 merchantId 为空取认证商户、非空不等 1003；单查校验订单归属（3001，防单号探测）。
+- **查询归域（2026-10-23 合并后）**：查询不再是"统一编排"，而是订单域自身能力——单查/分页直接委托 `OrderService.findByOrderNo/page`，出参为 `OrderQueryRespDTO`；分页按 `t_order` 单表过滤（merchantNo/status 可空，created_at 倒序），**无 orderType 参数**。单号不做前缀路由，查不到即 3001；越权同样按 3001 返回（防单号探测）。原统一查询响应（订单类型 + 订单子视图包装）与 "T/R 暂未提供" 分支已随统一查询层一并删除。
+- **创建 DTO 无继承**：创建 DTO 独立持有公共字段（merchantNo/outTradeNo/amount/notifyUrl 与 JSR-380 注解），**无继承、无 @SuperBuilder，无 orderType 字段及 `@JsonTypeInfo`/`@JsonSubTypes`**；反序列化为普通 POJO 绑定。当前仅 `OrderCreateReqDTO`。
+- **商户隔离（口径不变）**：创建/批量 body merchantNo 必须等于认证商户（1003，批量逐元素）；分页 merchantNo 为空取认证商户、非空不等 1003；单查校验订单归属（3001，防单号探测）。
 - 批量创建仍为原子语义（单事务、任一失败整批回滚），批量不做幂等重放。
 - ArchUnit 口径：保留 domain/impl/controller/dto 四条分层规则；原"订单域↔代付域互不依赖"第 5 条规则随代付/退款域删除（已无约束对象），后续域落地时重新补回。
 
@@ -63,7 +63,7 @@
 - **请求头**：`X-Merchant-Id`、`X-Timestamp`（epoch 毫秒）、`X-Nonce`、`X-Signature`。签名串固定为 `merchantId + "\n" + HTTP_METHOD + "\n" + requestURI + "\n" + timestamp + "\n" + nonce + "\n" + body`，HMAC-SHA256(商户 secret) 小写 hex，服务端 `MessageDigest.isEqual` 常量时间比较。
 - **校验规则**：头缺失/商户号非法/商户无密钥配置/时间戳偏差 > 5 分钟/nonce 重放/签名不符 → 1003。过滤器内直接写回 `ApiResponse`（HTTP 200，与全局异常口径一致，filter 异常不经过 `@RestControllerAdvice`）。body 用 `ContentCachingRequestWrapper` 先读后传，避免 `@RequestBody` 读不到。
 - **nonce 防重放**：进程内 `ConcurrentHashMap<nonce, 过期时间>`（容量 10 万，超限清理过期）；签名校验通过后才占用 nonce。**生产替换点**：多实例部署改为 Redis `SETNX + TTL`；`merchant-secrets` 改为商户服务/配置中心加密下发（禁止明文上生产）。
-- **商户隔离（controller 薄适配，不改域 service 签名）**：创建接口请求体 `merchantId`、批量每个元素的 `merchantId` 必须等于认证商户，否则 1003；分页查询 `merchantId` 参数为空时强制使用认证商户、非空且不一致 → 1003；单查按单号无法在查询层过滤，controller 校验返回视图 `merchantId` 归属，越权按"不存在"返回（3001），防单号探测。
+- **商户隔离（controller 薄适配，不改域 service 签名）**：创建接口请求体 `merchantNo`、批量每个元素的 `merchantNo` 必须等于认证商户，否则 1003；分页查询 `merchantNo` 参数为空时强制使用认证商户、非空且不一致 → 1003；单查按单号无法在查询层过滤，controller 校验返回视图 `merchantNo` 归属，越权按"不存在"返回（3001），防单号探测。
 
 ### 状态推进入口（2026-10-23，W5a）
 - **入口**：`POST /api/v1/callbacks`（`CallbackController` → `ChannelCallbackService.ingest`）。入参 `ChannelCallbackReqDTO` 为渠道适配层<b>归一化后</b>的回调事实（channel/callbackType/orderNo/channelOrderNo/success/errCode/errMsg/rawData），本服务不解析渠道协议；验签、解析、去重在适配层完成。
@@ -115,7 +115,7 @@
 后续服务照此模板落地。
 
 ## DTO 字段扁平化定案（2026-10-23 用户拍板，替代 DTO 继承方案）
-- **创建 DTO 独立持有公共字段（无继承、无 @SuperBuilder）**：当前仅 `OrderCreateReqDTO`（Payout/Refund 创建 DTO 已随功能删除），在类内声明 merchantId（@NotNull @Positive）/outTradeNo（@NotBlank @Size(max=64)）/amount（@NotNull @Positive）/notifyUrl（@Size(max=256)）及其 JSR-380 注解与 @Schema，再声明本类型专属字段；类注解统一为 `@Builder @Data @NoArgsConstructor @AllArgsConstructor`。
+- **创建 DTO 独立持有公共字段（无继承、无 @SuperBuilder）**：当前仅 `OrderCreateReqDTO`（Payout/Refund 创建 DTO 已随功能删除），在类内声明 merchantNo（@NotNull）/outTradeNo（@NotBlank @Size(max=64)）/amount（@NotNull @Positive）/notifyUrl（@Size(max=256)）及其 JSR-380 注解与 @Schema，再声明本类型专属字段；类注解统一为 `@Builder @Data @NoArgsConstructor @AllArgsConstructor`。
 - **抽象基类已删除**：`dto/OrderCreateReqDTO` 于 2026-10-23 删除，公共字段下沉到具体 DTO；`toDomain()` 保持在各 DTO 内，经本类 getter 读取公共字段。`@EqualsAndHashCode(callSuper=true)` 随继承一并移除（各 DTO 独立 @Data 生成 equals/hashCode）。
 - **已知影响**：① 全参构造含全部字段（公共字段在前 + 专属字段），builder 链 API 与字段名保持不变；② JSR-380 对各类自身字段校验，controller 层 @Valid 对具体 DTO 照常生效；③ Jackson 走 setter 反序列化，创建端点 JSON 入参正常。
 - **2026-10-23 接口拆分定案**：创建端点按类型拆分，请求体为具体子 DTO；`OrderUnifiedCreateReqDTO` 与策略路由（OrderCreateStrategy 三实现、OrderCreateStrategyContext）均已删除。2026-10-23 代付/退款删除后仅保留 `OrderCreateReqDTO`。

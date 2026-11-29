@@ -21,6 +21,7 @@ public interface OrderEntityConverter {
      * status 写域状态码（{@link OrderStatus#getCode()}）
      */
     @Mapping(target = "status", expression = "java(order.getStatus() == null ? null : order.getStatus().getCode())")
+    @Mapping(target = "merchantNo", source = "merchantNo")
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
@@ -31,6 +32,7 @@ public interface OrderEntityConverter {
      * 领域对象当前状态同步到已存在实体（支付状态推进场景）：不改主键与审计列。
      */
     @Mapping(target = "status", expression = "java(order.getStatus() == null ? null : order.getStatus().getCode())")
+    @Mapping(target = "merchantNo", source = "merchantNo")
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
@@ -45,7 +47,7 @@ public interface OrderEntityConverter {
         if (entity == null) {
             return null;
         }
-        return Order.restore(entity.getId(), entity.getOrderNo(), entity.getMerchantId(),
+        return Order.restore(entity.getId(), entity.getOrderNo(), entity.getMerchantNo(),
                 entity.getOutTradeNo(), entity.getPayChannel(), entity.getPayType(),
                 OrderStatus.fromCode(entity.getStatus()), entity.getAmount(), entity.getRefundAmount(),
                 entity.getCurrency(), entity.getSubject(), entity.getNotifyUrl(),

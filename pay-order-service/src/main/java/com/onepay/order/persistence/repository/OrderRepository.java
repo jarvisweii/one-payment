@@ -31,16 +31,16 @@ public interface OrderRepository {
     Optional<OrderEntity> findByOrderNo(String orderNo);
 
     /**
-     * 按创建幂等键查询（merchant_id + out_trade_no）。
+     * 按创建幂等键查询（merchant_no + out_trade_no）。
      */
-    Optional<OrderEntity> findByMerchantAndOutTradeNo(Long merchantId, String outTradeNo);
+    Optional<OrderEntity> findByMerchantNoAndOutTradeNo(Integer merchantNo, String outTradeNo);
 
     /**
      * 判断指定商户下是否存在相同商户单号的订单。
      */
-    boolean existsByMerchantAndOutTradeNo(Long merchantId, String outTradeNo);
+    boolean existsByMerchantNoAndOutTradeNo(Integer merchantNo, String outTradeNo);
 
-    List<String> existsAnyByMerchantAndOutTradeNos(Long merchantId, List<String> outTradeNos);
+    List<String> existsAnyByMerchantNoAndOutTradeNos(Integer merchantNo, List<String> outTradeNos);
 
     /**
      * 分页查询订单：同表按 {@link OrderPageQuery} 携带的常用列过滤（全部可空，

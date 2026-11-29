@@ -6,20 +6,20 @@ import { getSettings, updateSettings } from '@/api/settingsService';
 import { formatDateTime } from '@/utils/format';
 import { CHANNEL_NAME_MAP } from '@/utils/status';
 import { useAuth } from '@/store/auth';
-import type { PayChannel } from '@/types/order';
+import type { MockPayChannel } from '@/types/order';
 
 interface SettingsFormValues {
   platformName: string;
   logoText: string;
   serviceEmail: string;
-  defaultChannel: PayChannel;
+  defaultChannel: MockPayChannel;
   orderTimeoutMinutes: number;
   refundReview: boolean;
   loginMaxFailures: number;
   passwordMinLength: number;
 }
 
-const CHANNEL_OPTIONS = (Object.keys(CHANNEL_NAME_MAP) as PayChannel[]).map((c) => ({
+const CHANNEL_OPTIONS = (Object.keys(CHANNEL_NAME_MAP) as MockPayChannel[]).map((c) => ({
   value: c,
   label: CHANNEL_NAME_MAP[c],
 }));

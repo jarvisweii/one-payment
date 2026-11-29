@@ -17,13 +17,13 @@ class OrderEntityConverterTest {
     private final OrderEntityConverter converter = new OrderEntityConverterImpl();
 
     private Order order() {
-        return Order.create(1L, "OUT-1", 1, 2, 100L, "测试商品",
+        return Order.create(202610251, "OUT-1", 1, 2, 100L, "测试商品",
                 "https://notify.example.com", null, null);
     }
 
     @Test
     void toEntityShouldMapAllFieldsAndDomainStatusCode() {
-        Order order = Order.restore(null, "P20260101000000123456", 1L, "OUT-1", 1, 2,
+        Order order = Order.restore(null, "P20260101000000123456", 202610251, "OUT-1", 1, 2,
                 OrderStatus.PAY_SUCCESS, 100L, 0L, "CNY", "测试商品",
                 "https://notify.example.com", "CH-001", "", "", null,
                 LocalDateTime.of(2026, 1, 2, 12, 0), null);
@@ -31,7 +31,7 @@ class OrderEntityConverterTest {
         OrderEntity entity = converter.toEntity(order);
 
         assertThat(entity.getOrderNo()).isEqualTo(order.getOrderNo());
-        assertThat(entity.getMerchantId()).isEqualTo(1L);
+        assertThat(entity.getMerchantNo()).isEqualTo(202610251);
         assertThat(entity.getOutTradeNo()).isEqualTo("OUT-1");
         // 单表直接写域状态码：PAY_SUCCESS=2
         assertThat(entity.getStatus()).isEqualTo(OrderStatus.PAY_SUCCESS.getCode()).isEqualTo(2);
@@ -59,7 +59,7 @@ class OrderEntityConverterTest {
         OrderEntity entity = new OrderEntity();
         entity.setId(7L);
         entity.setCreatedAt(LocalDateTime.of(2026, 1, 1, 0, 0));
-        Order order = Order.restore(null, "P20260101000000123456", 1L, "OUT-1", 1, 2,
+        Order order = Order.restore(null, "P20260101000000123456", 202610251, "OUT-1", 1, 2,
                 OrderStatus.PAY_SUCCESS, 100L, 0L, "CNY", "测试商品",
                 "https://notify.example.com", "CH-9", "", "", null,
                 LocalDateTime.of(2026, 1, 2, 8, 0), null);
@@ -78,7 +78,7 @@ class OrderEntityConverterTest {
         OrderEntity entity = new OrderEntity();
         entity.setId(7L);
         entity.setOrderNo("P20260101000000123456");
-        entity.setMerchantId(1L);
+        entity.setMerchantNo(202610251);
         entity.setOutTradeNo("OUT-1");
         entity.setAmount(1000L);
         entity.setCurrency("CNY");
@@ -96,7 +96,7 @@ class OrderEntityConverterTest {
 
         assertThat(order.getId()).isEqualTo(7L);
         assertThat(order.getOrderNo()).isEqualTo("P20260101000000123456");
-        assertThat(order.getMerchantId()).isEqualTo(1L);
+        assertThat(order.getMerchantNo()).isEqualTo(202610251);
         assertThat(order.getOutTradeNo()).isEqualTo("OUT-1");
         assertThat(order.getPayChannel()).isEqualTo(2);
         assertThat(order.getPayType()).isEqualTo(3);
@@ -125,7 +125,7 @@ class OrderEntityConverterTest {
 
         assertThat(order.getId()).isNull();
         assertThat(order.getOrderNo()).isNull();
-        assertThat(order.getMerchantId()).isNull();
+        assertThat(order.getMerchantNo()).isNull();
         assertThat(order.getAmount()).isNull();
         assertThat(order.getRefundAmount()).isNull();
         assertThat(order.getCurrency()).isNull();

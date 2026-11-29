@@ -3,37 +3,47 @@ import { App, Button, Form, Input, Modal, Select, Space, Table, Tag, Tooltip } f
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import { RedoOutlined, SearchOutlined } from '@ant-design/icons';
 import PageContainer from '@/components/PageContainer';
-import { UserStatusTag, UserRoleTag } from '@/components/StatusTag';
-import { pageUsers, resetUserPassword, saveUser, toggleUserStatus } from '@/api/userService';
+import { AdminUserStatusTag, AdminUserRoleTag } from '@/components/StatusTag';
+import {
+  pageAdminUsers,
+  resetAdminUserPassword,
+  saveAdminUser,
+  toggleAdminUserStatus,
+} from '@/api/adminUserService';
 import { formatDateTime } from '@/utils/format';
-import { USER_ROLE_MAP, USER_STATUS_MAP } from '@/utils/status';
-import { useAuth } from '@/store/auth';
-import type { User, UserRole, UserStatus } from '@/types/user';
+import { ADMIN_USER_ROLE_MAP, ADMIN_USER_STATUS_MAP } from '@/utils/status';
+import type { AdminUser, AdminUserRole, AdminUserStatus } from '@/types/adminUser';
 
-const ROLE_OPTIONS = (Object.keys(USER_ROLE_MAP) as UserRole[]).map((r) => ({
+const ROLE_OPTIONS = (Object.keys(ADMIN_USER_ROLE_MAP) as unknown as AdminUserRole[]).map((r) => ({
   value: r,
-  label: USER_ROLE_MAP[r].label,
+  label: ADMIN_USER_ROLE_MAP[r].label,
 }));
 
-const STATUS_OPTIONS = (Object.keys(USER_STATUS_MAP) as UserStatus[]).map((s) => ({
+const STATUS_OPTIONS = (Object.keys(ADMIN_USER_STATUS_MAP) as unknown as AdminUserStatus[]).map((s) => ({
   value: s,
-  label: USER_STATUS_MAP[s].label,
+  label: ADMIN_USER_STATUS_MAP[s].label,
 }));
 
 interface FilterFormValues {
   username?: string;
   name?: string;
-  role?: UserRole;
-  status?: UserStatus;
+  role?: AdminUserRole;
+  status?: AdminUserStatus;
+}
+
+interface CreateFormValues {
+  username: string;
+  name: string;
+  role: AdminUserRole;
+  email?: string;
+  phone?: string;
+  password: string;
 }
 
 interface EditFormValues {
-  username?: string;
   name: string;
-  role: UserRole;
-  email: string;
-  phone: string;
-  status: UserStatus;
+  email?: string;
+  phone?: string;
 }
 
 interface ResetPwdFormValues {
@@ -42,29 +52,28 @@ interface ResetPwdFormValues {
 
 export default function UserListPage() {
   const [filterForm] = Form.useForm<FilterFormValues>();
+  const [createForm] = Form.useForm<CreateFormValues>();
   const [editForm] = Form.useForm<EditFormValues>();
   const [resetForm] = Form.useForm<ResetPwdFormValues>();
   const { message, modal } = App.useApp();
-  const { user: currentUser } = useAuth();
-  const isAdmin = currentUser?.role === 'ADMIN';
 
-  const [data, setData] = useState<User[]>([]);
+  const [data, setData] = useState<AdminUser[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
   const [filters, setFilters] = useState<FilterFormValues>({});
-  const [editing, setEditing] = useState<User | null>(null);
+  const [editing, setEditing] = useState<AdminUser | null>(null);
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [resetTarget, setResetTarget] = useState<User | null>(null);
+  const [resetTarget, setResetTarget] = useState<AdminUser | null>(null);
   const [resetting, setResetting] = useState(false);
 
   const load = useCallback(
     async (p: number, s: number, f: FilterFormValues) => {
       setLoading(true);
       try {
-        const result = await pageUsers({ page: p, size: s, ...f });
+        const result = await pageAdminUsers({ page: p, size: s, ...f });
         setData(result.list);
         setTotal(result.total);
         setPage(p);
@@ -96,38 +105,58 @@ export default function UserListPage() {
   };
 
   const openCreate = () => {
-    editForm.resetFields();
+    createForm.resetFields();
     setCreating(true);
   };
 
-  const openEdit = (user: User) => {
+  const openEdit = (user: AdminUser) => {
     editForm.setFieldsValue({
-      username: user.username,
       name: user.name,
-      role: user.role,
       email: user.email,
       phone: user.phone,
-      status: user.status,
     });
     setEditing(user);
   };
 
   const handleSave = async () => {
+    if (creating) {
+      const values = await createForm.validateFields();
+      setSaving(true);
+      try {
+        await saveAdminUser({
+          username: values.username,
+          name: values.name,
+          role: values.role,
+          email: values.email,
+          phone: values.phone,
+          password: values.password,
+        });
+        message.success('用户已创建');
+        setCreating(false);
+        createForm.resetFields();
+        void load(1, size, filters);
+      } catch (e) {
+        message.error(e instanceof Error ? e.message : '保存失败');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+    if (!editing) return;
     const values = await editForm.validateFields();
     setSaving(true);
     try {
-      await saveUser({
-        id: editing?.id,
-        username: values.username ?? editing?.username ?? '',
+      await saveAdminUser({
+        id: editing.id,
+        username: editing.username,
         name: values.name,
-        role: values.role,
+        role: editing.role,
         email: values.email,
         phone: values.phone,
-        status: values.status,
+        password: '',
       });
-      message.success(editing ? '用户已更新' : '用户已创建');
+      message.success('用户已更新');
       setEditing(null);
-      setCreating(false);
       void load(page, size, filters);
     } catch (e) {
       message.error(e instanceof Error ? e.message : '保存失败');
@@ -136,8 +165,8 @@ export default function UserListPage() {
     }
   };
 
-  const handleToggle = (user: User) => {
-    const disabling = user.status === 'ACTIVE';
+  const handleToggle = (user: AdminUser) => {
+    const disabling = user.status === 1;
     modal.confirm({
       title: disabling ? '停用用户' : '启用用户',
       content: `确认${disabling ? '停用' : '启用'}用户 ${user.username}（${user.name}）吗？`,
@@ -145,9 +174,13 @@ export default function UserListPage() {
       okButtonProps: disabling ? { danger: true } : undefined,
       cancelText: '取消',
       onOk: async () => {
-        await toggleUserStatus(user.id);
-        message.success(`用户已${disabling ? '停用' : '启用'}`);
-        void load(page, size, filters);
+        try {
+          await toggleAdminUserStatus(user.id);
+          message.success(`用户已${disabling ? '停用' : '启用'}`);
+          void load(page, size, filters);
+        } catch (e) {
+          message.error(e instanceof Error ? e.message : '操作失败');
+        }
       },
     });
   };
@@ -157,7 +190,7 @@ export default function UserListPage() {
     const values = await resetForm.validateFields();
     setResetting(true);
     try {
-      await resetUserPassword({ id: resetTarget.id, newPassword: values.newPassword });
+      await resetAdminUserPassword({ id: resetTarget.id, newPassword: values.newPassword });
       message.success(`已重置 ${resetTarget.username} 的密码`);
       setResetTarget(null);
       resetForm.resetFields();
@@ -168,47 +201,65 @@ export default function UserListPage() {
     }
   };
 
-  const columns: ColumnsType<User> = [
+  const columns: ColumnsType<AdminUser> = [
     { title: '用户名', dataIndex: 'username', width: 120 },
     { title: '姓名', dataIndex: 'name', width: 120 },
-    { title: '角色', dataIndex: 'role', width: 100, render: (r: UserRole) => <UserRoleTag role={r} /> },
+    {
+      title: '角色',
+      dataIndex: 'role',
+      width: 100,
+      render: (r: AdminUserRole, record) => <AdminUserRoleTag role={r} roleDesc={record.roleDesc} />,
+    },
     { title: '邮箱', dataIndex: 'email', ellipsis: true },
     { title: '手机号', dataIndex: 'phone', width: 130 },
-    { title: '状态', dataIndex: 'status', width: 90, render: (s: UserStatus) => <UserStatusTag status={s} /> },
-    { title: '创建时间', dataIndex: 'createdAt', width: 165, render: (v: string) => formatDateTime(v) },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 90,
+      render: (s: AdminUserStatus, record) => <AdminUserStatusTag status={s} statusDesc={record.statusDesc} />,
+    },
     {
       title: '最近登录',
       dataIndex: 'lastLoginAt',
       width: 165,
       render: (v?: string) => (v ? formatDateTime(v) : '-'),
     },
+    { title: '创建时间', dataIndex: 'createdAt', width: 165, render: (v: string) => formatDateTime(v) },
     {
       title: '操作',
       key: 'action',
       width: 220,
       render: (_, record) => {
-        const self = record.username === currentUser?.username;
+        const isAdminProtected = record.username === 'admin';
         return (
           <Space onClick={(e) => e.stopPropagation()}>
-            <Tooltip title={isAdmin ? '' : '仅管理员可操作'}>
-              <Button type="link" size="small" style={{ padding: 0 }} disabled={!isAdmin} onClick={() => openEdit(record)}>
+            <Tooltip title="编辑用户基本信息">
+              <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openEdit(record)}>
                 编辑
               </Button>
             </Tooltip>
-            <Tooltip title={!isAdmin ? '仅管理员可操作' : self ? '不能停用自己' : ''}>
+            <Tooltip title="重置登录密码">
               <Button
                 type="link"
                 size="small"
                 style={{ padding: 0 }}
-                disabled={!isAdmin || self}
-                onClick={() => handleToggle(record)}
+                onClick={() => {
+                  resetForm.resetFields();
+                  setResetTarget(record);
+                }}
               >
-                {record.status === 'ACTIVE' ? '停用' : '启用'}
+                重置密码
               </Button>
             </Tooltip>
-            <Tooltip title={isAdmin ? '' : '仅管理员可操作'}>
-              <Button type="link" size="small" style={{ padding: 0 }} disabled={!isAdmin} onClick={() => { resetForm.resetFields(); setResetTarget(record); }}>
-                重置密码
+            <Tooltip title={isAdminProtected ? '超级管理员不可禁用' : ''}>
+              <Button
+                type="link"
+                size="small"
+                style={{ padding: 0 }}
+                disabled={isAdminProtected && record.status === 1}
+                onClick={() => handleToggle(record)}
+              >
+                {record.status === 1 ? '停用' : '启用'}
               </Button>
             </Tooltip>
           </Space>
@@ -226,18 +277,14 @@ export default function UserListPage() {
     onChange: (p, s) => void load(p, s, filters),
   };
 
-  const editOpen = creating || editing !== null;
-
   return (
     <PageContainer
       title="用户管理"
       subtitle="管理后台账号（软删除，无物理删除）"
       extra={
-        <Tooltip title={isAdmin ? '' : '仅管理员可新增用户'}>
-          <Button type="primary" disabled={!isAdmin} onClick={openCreate}>
-            新增用户
-          </Button>
-        </Tooltip>
+        <Button type="primary" onClick={openCreate}>
+          新增用户
+        </Button>
       }
     >
       <Form<FilterFormValues> form={filterForm} layout="inline" style={{ marginBottom: 16, rowGap: 8 }}>
@@ -265,7 +312,7 @@ export default function UserListPage() {
         </Form.Item>
       </Form>
 
-      <Table<User>
+      <Table<AdminUser>
         rowKey="id"
         loading={loading}
         columns={columns}
@@ -275,26 +322,18 @@ export default function UserListPage() {
       />
 
       <Modal
-        title={editing ? `编辑用户 - ${editing.username}` : '新增用户'}
-        open={editOpen}
+        title="新增用户"
+        open={creating}
         confirmLoading={saving}
         onOk={() => void handleSave()}
-        onCancel={() => {
-          setEditing(null);
-          setCreating(false);
-        }}
+        onCancel={() => setCreating(false)}
         okText="保存"
         cancelText="取消"
         destroyOnClose
       >
-        <Form<EditFormValues> form={editForm} layout="vertical">
-          <Form.Item
-            name="username"
-            label="用户名"
-            rules={[{ required: true, message: '请输入用户名' }]}
-            extra={editing ? '用户名不可修改' : undefined}
-          >
-            <Input placeholder="登录用户名" disabled={editing !== null} />
+        <Form<CreateFormValues> form={createForm} layout="vertical">
+          <Form.Item name="username" label="用户名" rules={[{ required: true, message: '请输入用户名' }]}>
+            <Input placeholder="登录用户名" />
           </Form.Item>
           <Form.Item name="name" label="姓名" rules={[{ required: true, message: '请输入姓名' }]}>
             <Input placeholder="真实姓名" />
@@ -305,21 +344,48 @@ export default function UserListPage() {
           <Form.Item
             name="email"
             label="邮箱"
-            rules={[
-              { required: true, message: '请输入邮箱' },
-              { type: 'email', message: '邮箱格式不正确' },
-            ]}
+            rules={[{ type: 'email', message: '邮箱格式不正确' }]}
           >
             <Input placeholder="name@onepay.cn" />
           </Form.Item>
-          <Form.Item name="phone" label="手机号" rules={[{ required: true, message: '请输入手机号' }]}>
+          <Form.Item name="phone" label="手机号">
             <Input placeholder="13900000000" />
           </Form.Item>
-          <Form.Item name="status" label="状态" rules={[{ required: true, message: '请选择状态' }]}>
-            <Select options={STATUS_OPTIONS} />
+          <Form.Item
+            name="password"
+            label="初始密码"
+            rules={[
+              { required: true, message: '请输入初始密码' },
+              { min: 6, message: '密码长度不能少于 6 位' },
+            ]}
+          >
+            <Input.Password placeholder="至少 6 位" autoComplete="new-password" />
           </Form.Item>
           <Form.Item>
             <Tag color="warning">提示：用户不支持物理删除，仅可停用</Tag>
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={`编辑用户 - ${editing?.username ?? ''}`}
+        open={editing !== null}
+        confirmLoading={saving}
+        onOk={() => void handleSave()}
+        onCancel={() => setEditing(null)}
+        okText="保存"
+        cancelText="取消"
+        destroyOnClose
+      >
+        <Form<EditFormValues> form={editForm} layout="vertical">
+          <Form.Item name="name" label="姓名" rules={[{ required: true, message: '请输入姓名' }]}>
+            <Input placeholder="真实姓名" />
+          </Form.Item>
+          <Form.Item name="email" label="邮箱" rules={[{ type: 'email', message: '邮箱格式不正确' }]}>
+            <Input placeholder="name@onepay.cn" />
+          </Form.Item>
+          <Form.Item name="phone" label="手机号">
+            <Input placeholder="13900000000" />
           </Form.Item>
         </Form>
       </Modal>
@@ -340,10 +406,10 @@ export default function UserListPage() {
             label="新密码"
             rules={[
               { required: true, message: '请输入新密码' },
-              { min: 8, message: '密码长度不能少于 8 位' },
+              { min: 6, message: '密码长度不能少于 6 位' },
             ]}
           >
-            <Input.Password placeholder="至少 8 位" autoComplete="new-password" />
+            <Input.Password placeholder="至少 6 位" autoComplete="new-password" />
           </Form.Item>
         </Form>
       </Modal>

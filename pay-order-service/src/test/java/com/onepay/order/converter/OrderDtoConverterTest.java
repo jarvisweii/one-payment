@@ -20,7 +20,7 @@ class OrderDtoConverterTest {
         OrderEntity e = new OrderEntity();
         e.setId(1L);
         e.setOrderNo("P20260101000000123456");
-        e.setMerchantId(1L);
+        e.setMerchantNo(202610251);
         e.setOutTradeNo("OUT-1");
         e.setAmount(100L);
         e.setCurrency("CNY");
@@ -43,7 +43,7 @@ class OrderDtoConverterTest {
     @Test
     void toDomainShouldDelegateToDomainFactory() {
         OrderCreateReqDTO request = OrderCreateReqDTO.builder()
-                .merchantId(1L).outTradeNo("OUT-1").amount(100L)
+                .merchantNo(202610251).outTradeNo("OUT-1").amount(100L)
                 .payChannel(1).payType(2).subject("测试商品")
                 .build();
 
@@ -57,7 +57,7 @@ class OrderDtoConverterTest {
 
         assertThat(dto.getOrderNo()).isEqualTo("P20260101000000123456");
         assertThat(dto.getOutTradeNo()).isEqualTo("OUT-1");
-        assertThat(dto.getMerchantId()).isEqualTo(1L);
+        assertThat(dto.getMerchantNo()).isEqualTo(202610251);
         assertThat(dto.getPayChannel()).isEqualTo(1);
         assertThat(dto.getPayType()).isEqualTo(2);
         assertThat(dto.getStatus()).isEqualTo(2);
@@ -93,7 +93,7 @@ class OrderDtoConverterTest {
         OrderQueryRespDTO dto = converter.toQuerySimpleDTO(entity());
 
         assertThat(dto.getOrderNo()).isEqualTo("P20260101000000123456");
-        assertThat(dto.getMerchantId()).isEqualTo(1L);
+        assertThat(dto.getMerchantNo()).isEqualTo(202610251);
         assertThat(dto.getPayChannel()).isEqualTo(1);
         assertThat(dto.getStatus()).isEqualTo(2);
         assertThat(dto.getStatusDesc()).isEqualTo("支付成功");

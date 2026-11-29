@@ -37,12 +37,13 @@ public interface OrderDtoConverter {
     /**
      * 实体 → 查询完整视图：status 取实体域状态码，statusDesc 派生。
      */
+    @Mapping(target = "merchantNo", source = "merchantNo")
     @Mapping(target = "statusDesc", source = "status", qualifiedByName = "statusDesc")
     OrderQueryRespDTO toQueryDTO(OrderEntity entity);
 
     /**
      * 实体 → 查询列表精简视图：仅保留核心字段
-     * （orderNo/merchantId/amount/status(域)/statusDesc/subject/payChannel/createdAt），
+     * （orderNo/merchantNo/amount/status(域)/statusDesc/subject/payChannel/createdAt），
      * 其余（outTradeNo/payType/refundAmount/currency/notifyUrl/channelOrderNo/errCode/errMsg/
      * expireTime/payTime/closeTime/updatedAt）ignore，构造器映射下这些组件为 null。
      */
@@ -58,6 +59,7 @@ public interface OrderDtoConverter {
     @Mapping(target = "payTime", ignore = true)
     @Mapping(target = "closeTime", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "merchantNo", source = "merchantNo")
     @Mapping(target = "statusDesc", source = "status", qualifiedByName = "statusDesc")
     OrderQueryRespDTO toQuerySimpleDTO(OrderEntity entity);
 }

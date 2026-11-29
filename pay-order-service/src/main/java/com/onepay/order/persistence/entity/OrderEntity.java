@@ -26,9 +26,9 @@ public class OrderEntity {
     private String orderNo;
 
     /**
-     * 商户ID
+     * 商户编号，关联 t_merchant.merchant_no
      */
-    private Long merchantId;
+    private Integer merchantNo;
 
     /**
      * 商户订单号（同商户内唯一）

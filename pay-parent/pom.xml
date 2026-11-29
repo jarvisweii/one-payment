@@ -34,6 +34,7 @@
         <hutool.version>5.8.27</hutool.version>
         <jjwt.version>0.12.5</jjwt.version>
         <redisson.version>3.27.2</redisson.version>
+        <druid.version>1.2.23</druid.version>
     </properties>
 
     <dependencyManagement>
@@ -113,6 +114,12 @@
                 <artifactId>jjwt-jackson</artifactId>
                 <version>${jjwt.version}</version>
                 <scope>runtime</scope>
+            </dependency>
+            <!-- Druid 连接池 -->
+            <dependency>
+                <groupId>com.alibaba</groupId>
+                <artifactId>druid-spring-boot-3-starter</artifactId>
+                <version>${druid.version}</version>
             </dependency>
             <!-- Redisson -->
             <dependency>

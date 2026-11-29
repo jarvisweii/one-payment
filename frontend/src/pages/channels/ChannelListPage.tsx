@@ -5,10 +5,10 @@ import PageContainer from '@/components/PageContainer';
 import { listChannels, updateChannel } from '@/api/channelService';
 import { formatDateTime } from '@/utils/format';
 import { useAuth } from '@/store/auth';
-import type { PayChannel } from '@/types/order';
+import type { MockPayChannel } from '@/types/order';
 import type { Channel } from '@/types/channel';
 
-const CHANNEL_NOTES: Record<PayChannel, string> = {
+const CHANNEL_NOTES: Record<MockPayChannel, string> = {
   WECHAT: '微信支付：支持扫码与 JSAPI，需配置 appId、mchId、apiKey。权重用于多渠道分流。',
   ALIPAY: '支付宝：支持当面付与手机网站支付，需配置 appId、mchId、apiKey。',
   UNIONPAY: '银联（云闪付）：需配置 appId、mchId；apiKey 可选。',

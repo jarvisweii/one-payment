@@ -8,7 +8,7 @@ import { OrderStatusTag } from '@/components/StatusTag';
 import { getChannelShare, getDashboardStats, getDashboardTrend, pageOrders } from '@/api/orderService';
 import { CHANNEL_NAME_MAP } from '@/utils/status';
 import { formatDateTime, formatYuan } from '@/utils/format';
-import type { ChannelSharePoint, DailyTrendPoint, Order, OrderStats } from '@/types/order';
+import type { ChannelSharePoint, DailyTrendPoint, MockPayChannel, Order, OrderStats } from '@/types/order';
 
 interface TrendDatum {
   date: string;
@@ -38,7 +38,7 @@ export default function DashboardPage() {
         setTrend(trendData);
         setShare(
           shareData
-            .map((s) => ({ ...s, channelName: CHANNEL_NAME_MAP[s.channel] }))
+            .map((s) => ({ ...s, channelName: CHANNEL_NAME_MAP[s.channel as unknown as MockPayChannel] }))
             .filter((s) => s.amountYuan > 0),
         );
         setLatestOrders(latest.list);

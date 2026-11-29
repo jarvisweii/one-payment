@@ -1,9 +1,11 @@
 import { Tag } from 'antd';
-import type { PayChannel } from '@/types/order';
+import type { MockPayChannel } from '@/types/order';
 import { ORDER_STATUS_DESC } from '@/types/order';
 import type { RefundStatus } from '@/types/refund';
 import type { UserStatus, UserRole } from '@/types/user';
 import type { MerchantStatus } from '@/types/merchant';
+import type { AdminUserStatus, AdminUserRole } from '@/types/adminUser';
+import type { CustomerUserStatus } from '@/types/customerUser';
 
 export interface StatusMeta {
   label: string;
@@ -32,9 +34,12 @@ export const USER_STATUS_MAP: Record<UserStatus, StatusMeta> = {
   DISABLED: { label: '禁用', color: 'red' },
 };
 
+/** 商户状态 code → Tag 元数据（对齐 MerchantStatus.java 数值码） */
 export const MERCHANT_STATUS_MAP: Record<MerchantStatus, StatusMeta> = {
-  ACTIVE: { label: '启用', color: 'green' },
-  DISABLED: { label: '停用', color: 'red' },
+  0: { label: '待审核', color: 'orange' },
+  1: { label: '启用', color: 'green' },
+  2: { label: '禁用', color: 'red' },
+  3: { label: '审核拒绝', color: 'default' },
 };
 
 export const USER_ROLE_MAP: Record<UserRole, StatusMeta> = {
@@ -42,7 +47,25 @@ export const USER_ROLE_MAP: Record<UserRole, StatusMeta> = {
   OPERATOR: { label: '运营', color: 'cyan' },
 };
 
-export const CHANNEL_NAME_MAP: Record<PayChannel, string> = {
+/** 管理端用户状态 code → Tag 元数据（对齐 AdminUserStatus.java 数值码） */
+export const ADMIN_USER_STATUS_MAP: Record<AdminUserStatus, StatusMeta> = {
+  0: { label: '禁用', color: 'red' },
+  1: { label: '启用', color: 'green' },
+};
+
+/** 管理端用户角色 code → Tag 元数据（对齐 AdminUserRole.java 数值码） */
+export const ADMIN_USER_ROLE_MAP: Record<AdminUserRole, StatusMeta> = {
+  1: { label: '管理员', color: 'geekblue' },
+  2: { label: '运营', color: 'cyan' },
+};
+
+/** 普通用户状态 code → Tag 元数据（对齐 CustomerUserStatus.java 数值码） */
+export const CUSTOMER_USER_STATUS_MAP: Record<CustomerUserStatus, StatusMeta> = {
+  0: { label: '禁用', color: 'red' },
+  1: { label: '启用', color: 'green' },
+};
+
+export const CHANNEL_NAME_MAP: Record<MockPayChannel, string> = {
   WECHAT: '微信支付',
   ALIPAY: '支付宝',
   UNIONPAY: '银联',

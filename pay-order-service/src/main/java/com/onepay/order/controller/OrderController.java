@@ -1,13 +1,10 @@
 package com.onepay.order.controller;
 
-import com.onepay.common.page.PageRequest;
 import com.onepay.common.response.ApiResponse;
-import com.onepay.common.response.PageResponse;
 import com.onepay.order.dto.OrderBatchCreateReqDTO;
 import com.onepay.order.dto.OrderBatchCreateRespDTO;
 import com.onepay.order.dto.OrderCreateReqDTO;
 import com.onepay.order.dto.OrderCreateRespDTO;
-import com.onepay.order.dto.OrderPageQueryReqDTO;
 import com.onepay.order.dto.OrderQueryRespDTO;
 import com.onepay.order.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,9 +27,13 @@ import org.springframework.web.bind.annotation.RestController;
  * 原统一查询服务（含实现与统一查询响应 DTO）的查询组合编排随纯订单口径退场
  * （不再有单号前缀路由与 "暂未提供" 分支），查询直接委托
  * {@link OrderService}，出参为订单域视图 {@link OrderQueryRespDTO}。</p>
- * <p>端点只有订单四类：创建、批量创建、按平台单号单查、分页查询。
+ * <p>2026-10-25 管理端接入：分页查询端点迁至 {@link OrderAdminController}
+ * （管理端 URL 约定 {@code /api/v1/admin/XXX}），本控制器保留订单三类端点：
+ * 创建、批量创建、按平台单号单查。</p>
+ * <p>端点为订单三类：创建、批量创建、按平台单号单查。
  * 请求体为具体 {@link OrderCreateReqDTO}，无多态反序列化，请求体不需要 orderType；
- * 分页亦无 orderType 参数——单表 {@code t_order} 结构上只存订单。</p>
+ * 分页亦无 orderType 参数——单表 {@code t_order} 结构上只存订单；
+ * 分页查询已迁至管理端 {@link OrderAdminController}。</p>
  */
 @Tag(name = "订单")
 @Validated
@@ -71,18 +72,6 @@ public class OrderController {
     public ApiResponse<OrderQueryRespDTO> findByOrderNo(
             @PathVariable(name = "orderNo") String orderNo) {
         return ApiResponse.success(orderService.findByOrderNo(orderNo));
-    }
-
-    /**
-     * 分页查询订单。
-     * <p>入参 {@link OrderPageQueryReqDTO}：page/size 继承自 {@link PageRequest}
-     * （size 上限由校验注解守护，越界转 1001）；过滤字段为 t_order 常用列，可空即不过滤；
-     * 按 created_at 倒序。</p>
-     */
-    @Operation(summary = "分页查询订单")
-    @GetMapping
-    public PageResponse<OrderQueryRespDTO> page(@Valid OrderPageQueryReqDTO request) {
-        return PageResponse.of(orderService.page(request));
     }
 
 }

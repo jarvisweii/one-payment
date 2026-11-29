@@ -7,12 +7,18 @@ import type {
   OrderStats,
   DailyTrendPoint,
   ChannelSharePoint,
-  PayChannel,
+  MockPayChannel,
 } from '@/types/order';
 import { ORDER_STATUS_DESC } from '@/types/order';
 import type { Refund, RefundPageQuery, CreateRefundParams } from '@/types/refund';
 import type { User, UserPageQuery, SaveUserParams, ResetPasswordParams } from '@/types/user';
-import type { Merchant, MerchantPageQuery, SaveMerchantParams, ResetAppSecretResult } from '@/types/merchant';
+import type {
+  Merchant,
+  MerchantAuditParams,
+  MerchantKeyType,
+  MerchantPageQuery,
+  SaveMerchantParams,
+} from '@/types/merchant';
 import type { Channel, UpdateChannelParams } from '@/types/channel';
 import type { SystemSettings } from '@/types/settings';
 import type { LogPageQuery, OperationLog } from '@/types/log';
@@ -22,6 +28,9 @@ import type { PageRequest, PageResponse } from '@/types/common';
 const ERR_ORDER_NOT_FOUND = 3001;
 const ERR_ORDER_STATUS = 3002;
 const ERR_ORDER_AMOUNT = 3004;
+const ERR_MERCHANT_NOT_FOUND = 2001;
+const ERR_MERCHANT_STATUS = 2002;
+const ERR_MERCHANT_KEY_MISSING = 2003;
 
 export function registerMockHandlers(): void {
   registerHandler({
@@ -63,14 +72,14 @@ export function registerMockHandlers(): void {
 
   registerHandler({
     method: 'GET',
-    path: '/api/orders',
+    path: '/api/v1/admin/orders',
     handler: (ctx) => {
       const q = ctx.query;
       const query: OrderPageQuery = {
         page: Number(q.get('page') ?? 1),
         size: Number(q.get('size') ?? 10),
         orderNo: q.get('orderNo') ?? undefined,
-        merchantId: q.get('merchantId') ? Number(q.get('merchantId')) : undefined,
+        merchantNo: q.get('merchantNo') ? Number(q.get('merchantNo')) : undefined,
         payChannel: (q.get('payChannel') ?? undefined) as OrderPageQuery['payChannel'],
         status: q.get('status') ? Number(q.get('status')) : undefined,
         createdAtFrom: q.get('createdAtFrom') ?? undefined,
@@ -87,7 +96,7 @@ export function registerMockHandlers(): void {
       const q = ctx.query;
       const query: Omit<OrderPageQuery, 'page' | 'size'> = {
         orderNo: q.get('orderNo') ?? undefined,
-        merchantId: q.get('merchantId') ? Number(q.get('merchantId')) : undefined,
+        merchantNo: q.get('merchantNo') ? Number(q.get('merchantNo')) : undefined,
         payChannel: (q.get('payChannel') ?? undefined) as OrderPageQuery['payChannel'],
         status: q.get('status') ? Number(q.get('status')) : undefined,
         createdAtFrom: q.get('createdAtFrom') ?? undefined,
@@ -331,7 +340,7 @@ export function registerMockHandlers(): void {
 
   registerHandler({
     method: 'GET',
-    path: '/api/merchants',
+    path: '/api/v1/admin/merchants',
     handler: (ctx) => {
       const query = parseMerchantQuery(ctx.query);
       return ok<PageResponse<Merchant>>(pageList(filterMerchants(query), query.page, query.size));
@@ -340,65 +349,65 @@ export function registerMockHandlers(): void {
 
   registerHandler({
     method: 'POST',
-    path: '/api/merchants',
+    path: '/api/v1/admin/merchants',
     handler: (ctx) => {
       const body = parseSaveMerchantBody(ctx.body);
-      if (!body) return fail<Merchant>(400, '参数错误');
+      if (!body) return fail<Merchant>(1001, '参数错误');
       if (body.feeRate < 0 || body.feeRate > 10000) {
-        return fail<Merchant>(ERR_ORDER_AMOUNT, '费率须在 0 ~ 100% 之间');
+        return fail<Merchant>(1001, '费率须在 0 ~ 100% 之间');
       }
-      let saved: Merchant;
-      if (body.id) {
-        const existing = db.merchants.find((m) => m.id === body.id);
-        if (!existing) return fail<Merchant>(404, '商户不存在');
-        existing.name = body.name;
-        existing.contactName = body.contactName;
-        existing.contactEmail = body.contactEmail;
-        existing.contactPhone = body.contactPhone;
-        existing.feeRate = body.feeRate;
-        existing.status = body.status;
-        saved = existing;
-      } else {
-        saved = {
-          id: `M${String(db.merchants.length + 1001).padStart(4, '0')}`,
-          name: body.name,
-          appId: `app_${String(1000000000 + db.merchants.length * 7919).padStart(10, '0')}`,
-          appSecret: `sk_${String(9876543210 + db.merchants.length * 123456).padStart(16, '0')}`,
-          contactName: body.contactName,
-          contactEmail: body.contactEmail,
-          contactPhone: body.contactPhone,
-          feeRate: body.feeRate,
-          status: body.status,
-          balanceFen: 0,
-          createdAt: now(),
-        };
-        db.merchants.push(saved);
-      }
+      const created: Merchant = {
+        id: 1001 + db.merchants.length,
+        merchantNo: Math.floor(Math.random() * 1_000_000_000),
+        name: body.name,
+        contact: body.contact,
+        phone: body.phone,
+        email: body.email,
+        feeRate: body.feeRate,
+        appId: `app_${String(Math.floor(Math.random() * 10000000000)).padStart(10, '0')}`,
+        status: 0,
+        statusDesc: '待审核',
+        remark: body.remark,
+        createdAt: now(),
+        updatedAt: now(),
+      };
+      db.merchants.push(created);
       pushOpLog({
         operator: 'admin',
         module: '商户管理',
-        action: body.id ? '编辑商户' : '新增商户',
-        target: saved.name,
-        detail: `${body.id ? '编辑' : '新增'}商户 ${saved.name}，费率 ${(saved.feeRate / 100).toFixed(2)}%`,
+        action: '新增商户',
+        target: created.name,
+        detail: `新增商户 ${created.name}，费率 ${(created.feeRate / 100).toFixed(2)}%`,
         ip: '127.0.0.1',
       });
-      return ok<Merchant>(saved);
+      return ok<Merchant>(created);
     },
   });
 
   registerHandler({
-    method: 'POST',
-    path: '/api/merchants/:id/toggle-status',
+    method: 'PUT',
+    path: '/api/v1/admin/merchants/:id',
     handler: (ctx) => {
-      const merchant = db.merchants.find((m) => m.id === ctx.pathParams.id);
-      if (!merchant) return fail<Merchant>(404, '商户不存在');
-      merchant.status = merchant.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
+      const body = parseSaveMerchantBody(ctx.body);
+      const merchant = db.merchants.find((m) => String(m.id) === ctx.pathParams.id);
+      if (!merchant) return fail<Merchant>(ERR_MERCHANT_NOT_FOUND, '商户不存在');
+      if (!body) return fail<Merchant>(1001, '参数错误');
+      if (body.feeRate < 0 || body.feeRate > 10000) {
+        return fail<Merchant>(1001, '费率须在 0 ~ 100% 之间');
+      }
+      merchant.name = body.name;
+      merchant.contact = body.contact;
+      merchant.phone = body.phone;
+      merchant.email = body.email;
+      merchant.feeRate = body.feeRate;
+      merchant.remark = body.remark;
+      merchant.updatedAt = now();
       pushOpLog({
         operator: 'admin',
         module: '商户管理',
-        action: merchant.status === 'ACTIVE' ? '启用商户' : '停用商户',
+        action: '编辑商户',
         target: merchant.name,
-        detail: `商户 ${merchant.name} 已${merchant.status === 'ACTIVE' ? '启用' : '停用'}`,
+        detail: `编辑商户 ${merchant.name}，费率 ${(merchant.feeRate / 100).toFixed(2)}%`,
         ip: '127.0.0.1',
       });
       return ok<Merchant>(merchant);
@@ -406,21 +415,81 @@ export function registerMockHandlers(): void {
   });
 
   registerHandler({
-    method: 'POST',
-    path: '/api/merchants/:id/reset-secret',
+    method: 'GET',
+    path: '/api/v1/admin/merchants/:id',
     handler: (ctx) => {
-      const merchant = db.merchants.find((m) => m.id === ctx.pathParams.id);
-      if (!merchant) return fail<ResetAppSecretResult>(404, '商户不存在');
-      merchant.appSecret = `sk_${String(Date.now()).padEnd(16, '7').slice(0, 16)}`;
+      const merchant = db.merchants.find((m) => String(m.id) === ctx.pathParams.id);
+      if (!merchant) return fail<Merchant>(ERR_MERCHANT_NOT_FOUND, '商户不存在');
+      return ok<Merchant>(withKeyPairs(merchant));
+    },
+  });
+
+  registerHandler({
+    method: 'POST',
+    path: '/api/v1/admin/merchants/:id/audit',
+    handler: (ctx) => {
+      const body = parseAuditMerchantBody(ctx.body);
+      const merchant = db.merchants.find((m) => String(m.id) === ctx.pathParams.id);
+      if (!merchant) return fail<Merchant>(ERR_MERCHANT_NOT_FOUND, '商户不存在');
+      if (!body) return fail<Merchant>(1001, '参数错误');
+      if (merchant.status !== 0) return fail<Merchant>(ERR_MERCHANT_STATUS, '商户状态异常，仅待审核商户可审核');
+      merchant.status = body.approved ? 1 : 3;
+      merchant.statusDesc = body.approved ? '启用' : '审核拒绝';
+      merchant.auditTime = now();
+      merchant.auditBy = 'admin';
+      merchant.remark = body.remark ?? merchant.remark;
+      merchant.updatedAt = now();
+      if (body.approved) generateKeyPairs(merchant);
       pushOpLog({
         operator: 'admin',
         module: '商户管理',
-        action: '重置密钥',
+        action: body.approved ? '审核通过' : '审核拒绝',
         target: merchant.name,
-        detail: `重置商户 ${merchant.name}（${merchant.appId}）的 appSecret`,
+        detail: `${body.approved ? '审核通过' : '审核拒绝'}商户 ${merchant.name}`,
         ip: '127.0.0.1',
       });
-      return ok<ResetAppSecretResult>({ appId: merchant.appId, appSecret: merchant.appSecret });
+      return ok<Merchant>(withKeyPairs(merchant));
+    },
+  });
+
+  registerHandler({
+    method: 'POST',
+    path: '/api/v1/admin/merchants/:id/toggle-status',
+    handler: (ctx) => {
+      const merchant = db.merchants.find((m) => String(m.id) === ctx.pathParams.id);
+      if (!merchant) return fail<Merchant>(ERR_MERCHANT_NOT_FOUND, '商户不存在');
+      if (merchant.status !== 1 && merchant.status !== 2) {
+        return fail<Merchant>(ERR_MERCHANT_STATUS, '商户状态异常，仅启用/禁用商户可切换状态');
+      }
+      merchant.status = merchant.status === 1 ? 2 : 1;
+      merchant.statusDesc = merchant.status === 1 ? '启用' : '禁用';
+      merchant.updatedAt = now();
+      pushOpLog({
+        operator: 'admin',
+        module: '商户管理',
+        action: merchant.status === 1 ? '启用商户' : '停用商户',
+        target: merchant.name,
+        detail: `商户 ${merchant.name} 已${merchant.status === 1 ? '启用' : '停用'}`,
+        ip: '127.0.0.1',
+      });
+      return ok<Merchant>(merchant);
+    },
+  });
+
+  registerHandler({
+    method: 'GET',
+    path: '/api/v1/admin/merchants/:id/keys/:type/download',
+    handler: (ctx) => {
+      const merchant = db.merchants.find((m) => String(m.id) === ctx.pathParams.id);
+      if (!merchant) return fail<string>(ERR_MERCHANT_NOT_FOUND, '商户不存在');
+      const type = Number(ctx.pathParams.type) as MerchantKeyType;
+      const pair = db.merchantKeyPairs.find((p) => p.merchantNo === merchant.merchantNo && p.type === type);
+      if (!pair) return fail<string>(ERR_MERCHANT_KEY_MISSING, '商户密钥不存在，请先审核通过');
+      const part = ctx.query.get('part') ?? 'public';
+      if (part === 'private') {
+        return ok<string>(`-----BEGIN PRIVATE KEY-----\n${pair.publicKey}-PRIVATE\n-----END PRIVATE KEY-----`);
+      }
+      return ok<string>(`-----BEGIN PUBLIC KEY-----\n${pair.publicKey}\n-----END PUBLIC KEY-----`);
     },
   });
 
@@ -516,7 +585,7 @@ function pageList<T>(list: T[], page: number, size: number): PageResponse<T> {
 function filterOrders(query: Omit<OrderPageQuery, 'page' | 'size'>): Order[] {
   return db.orders.filter((o) => {
     if (query.orderNo && !o.orderNo.includes(query.orderNo)) return false;
-    if (query.merchantId !== undefined && o.merchantId !== query.merchantId) return false;
+    if (query.merchantNo !== undefined && o.merchantNo !== query.merchantNo) return false;
     if (query.payChannel && o.payChannel !== query.payChannel) return false;
     if (query.status !== undefined && o.status !== query.status) return false;
     if (query.createdAtFrom && o.createdAt < query.createdAtFrom) return false;
@@ -555,8 +624,9 @@ function filterUsers(query: UserPageQuery): User[] {
 function filterMerchants(query: MerchantPageQuery): Merchant[] {
   return db.merchants.filter((m) => {
     if (query.name && !m.name.includes(query.name)) return false;
-    if (query.appId && !m.appId.includes(query.appId)) return false;
-    if (query.status && m.status !== query.status) return false;
+    if (query.status !== undefined && m.status !== query.status) return false;
+    if (query.createdAtFrom && m.createdAt < query.createdAtFrom) return false;
+    if (query.createdAtTo && m.createdAt > query.createdAtTo) return false;
     return true;
   });
 }
@@ -589,8 +659,9 @@ function parseMerchantQuery(q: URLSearchParams): MerchantPageQuery {
   return {
     ...parsePageQuery(q),
     name: q.get('name') ?? undefined,
-    appId: q.get('appId') ?? undefined,
-    status: (q.get('status') ?? undefined) as MerchantPageQuery['status'],
+    status: q.get('status') !== null ? (Number(q.get('status')) as MerchantPageQuery['status']) : undefined,
+    createdAtFrom: q.get('createdAtFrom') ?? undefined,
+    createdAtTo: q.get('createdAtTo') ?? undefined,
   };
 }
 
@@ -658,23 +729,67 @@ function parseSaveMerchantBody(body: unknown): SaveMerchantParams | undefined {
   const obj = body as Record<string, unknown>;
   if (
     typeof obj.name !== 'string' ||
-    typeof obj.contactName !== 'string' ||
-    typeof obj.contactEmail !== 'string' ||
-    typeof obj.contactPhone !== 'string' ||
-    typeof obj.feeRate !== 'number' ||
-    typeof obj.status !== 'string'
+    typeof obj.contact !== 'string' ||
+    typeof obj.phone !== 'string' ||
+    typeof obj.feeRate !== 'number'
   ) {
     return undefined;
   }
   return {
-    id: typeof obj.id === 'string' ? obj.id : undefined,
+    id: typeof obj.id === 'number' ? obj.id : undefined,
     name: obj.name,
-    contactName: obj.contactName,
-    contactEmail: obj.contactEmail,
-    contactPhone: obj.contactPhone,
+    contact: obj.contact,
+    phone: obj.phone,
+    email: typeof obj.email === 'string' ? obj.email : undefined,
     feeRate: obj.feeRate,
-    status: obj.status as SaveMerchantParams['status'],
+    remark: typeof obj.remark === 'string' ? obj.remark : undefined,
   };
+}
+
+function parseAuditMerchantBody(body: unknown): MerchantAuditParams | undefined {
+  if (typeof body !== 'object' || body === null) return undefined;
+  const obj = body as Record<string, unknown>;
+  if (typeof obj.approved !== 'boolean') return undefined;
+  return {
+    approved: obj.approved,
+    remark: typeof obj.remark === 'string' ? obj.remark : undefined,
+  };
+}
+
+/** 组装详情返回：附加 keyPairs（绝不返回私钥） */
+function withKeyPairs(merchant: Merchant): Merchant {
+  return {
+    ...merchant,
+    keyPairs: db.merchantKeyPairs
+      .filter((p) => p.merchantNo === merchant.merchantNo)
+      .map((p) => ({
+        type: p.type,
+        typeDesc: p.type === 1 ? '商户密钥对' : '平台密钥对',
+        publicKey: p.publicKey,
+        hasPrivateKey: p.hasPrivateKey,
+        createdAt: p.createdAt,
+      })),
+  };
+}
+
+function generateKeyPairs(merchant: Merchant): void {
+  if (db.merchantKeyPairs.some((p) => p.merchantNo === merchant.merchantNo)) return;
+  db.merchantKeyPairs.push(
+    {
+      merchantNo: merchant.merchantNo,
+      type: 1,
+      publicKey: `MOCK-RSA2048-PUBLIC-${merchant.merchantNo}-M`,
+      hasPrivateKey: true,
+      createdAt: now(),
+    },
+    {
+      merchantNo: merchant.merchantNo,
+      type: 2,
+      publicKey: `MOCK-RSA2048-PUBLIC-${merchant.merchantNo}-P`,
+      hasPrivateKey: true,
+      createdAt: now(),
+    },
+  );
 }
 
 function parseUpdateChannelBody(code: string, body: unknown): UpdateChannelParams | undefined {
@@ -758,10 +873,10 @@ function computeTrend(): DailyTrendPoint[] {
 }
 
 function computeChannelShare(): ChannelSharePoint[] {
-  const codes: PayChannel[] = ['WECHAT', 'ALIPAY', 'UNIONPAY', 'SANDBOX'];
+  const codes: MockPayChannel[] = ['WECHAT', 'ALIPAY', 'UNIONPAY', 'SANDBOX'];
   return codes.map((code) => {
     const orders = db.orders.filter(
-      (o) => o.payChannel === code && o.status !== 0 && o.status !== 4 && o.status !== 3,
+      (o) => (o.payChannel as unknown) === code && o.status !== 0 && o.status !== 4 && o.status !== 3,
     );
     return {
       channel: code,

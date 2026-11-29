@@ -11,6 +11,7 @@ export const routeConfigs: RouteConfig[] = [
   { path: '/orders', title: '订单管理' },
   { path: '/refunds', title: '退款管理' },
   { path: '/users', title: '用户管理' },
+  { path: '/customer-users', title: '普通用户' },
   { path: '/merchants', title: '商户管理' },
   { path: '/channels', title: '渠道管理' },
   { path: '/settings', title: '系统设置' },

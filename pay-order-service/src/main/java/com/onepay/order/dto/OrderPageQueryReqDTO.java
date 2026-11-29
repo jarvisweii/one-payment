@@ -18,8 +18,8 @@ public class OrderPageQueryReqDTO extends PageRequest {
     @Schema(description = "平台订单号，精确匹配")
     private String orderNo;
 
-    @Schema(description = "商户ID，精确匹配")
-    private Long merchantId;
+    @Schema(description = "商户编号，精确匹配")
+    private Integer merchantNo;
 
     @Schema(description = "商户订单号，精确匹配")
     private String outTradeNo;

@@ -3,7 +3,6 @@ package com.onepay.order.service.impl;
 import com.onepay.common.exception.BusinessException;
 import com.onepay.common.exception.CommonErrorCode;
 import com.onepay.common.exception.SystemException;
-import com.onepay.common.page.Page;
 import com.onepay.order.common.enums.OrderErrorCode;
 import com.onepay.order.common.enums.OrderType;
 import com.onepay.order.converter.OrderDtoConverter;
@@ -12,15 +11,12 @@ import com.onepay.order.dto.OrderBatchCreateReqDTO;
 import com.onepay.order.dto.OrderBatchCreateRespDTO;
 import com.onepay.order.dto.OrderCreateReqDTO;
 import com.onepay.order.dto.OrderCreateRespDTO;
-import com.onepay.order.dto.OrderPageQueryReqDTO;
 import com.onepay.order.dto.OrderQueryRespDTO;
 import com.onepay.order.persistence.entity.OrderEntity;
-import com.onepay.order.persistence.repository.OrderPageQuery;
 import com.onepay.order.persistence.repository.OrderRepository;
 import com.onepay.order.service.OrderService;
 import com.onepay.order.service.domain.Order;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -48,7 +44,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional(rollbackFor = Exception.class)
     public OrderCreateRespDTO create(OrderCreateReqDTO request) {
 
-        if (existsByMerchantAndOutTradeNo(request.getMerchantId(), request.getOutTradeNo())) {
+        if (existsByMerchantNoAndOutTradeNo(request.getMerchantNo(), request.getOutTradeNo())) {
             throw new BusinessException(OrderErrorCode.ORDER_DUPLICATE_OUT_TRADE_NO,
                     "商户订单号已存在: " + request.getOutTradeNo());
         }
@@ -65,7 +61,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private Order buildOrder(OrderCreateReqDTO request) {
-        return Order.create(request.getMerchantId(),
+        return Order.create(request.getMerchantNo(),
                 request.getOutTradeNo(),
                 request.getPayChannel(),
                 request.getPayType(),
@@ -87,10 +83,10 @@ public class OrderServiceImpl implements OrderService {
         if (request.getOrders().size() > 100) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "单批最多100条");
         }
-        long merchantId = request.getOrders().getFirst().getMerchantId();
+        int merchantNo = request.getOrders().getFirst().getMerchantNo();
 
-        Set<Long> merchantIds = request.getOrders().stream().map(OrderCreateReqDTO::getMerchantId).collect(Collectors.toSet());
-        if (merchantIds.size() != 1) {
+        Set<Integer> merchantNos = request.getOrders().stream().map(OrderCreateReqDTO::getMerchantNo).collect(Collectors.toSet());
+        if (merchantNos.size() != 1) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "批量订单必须是同一个商户且商户ID合法");
         }
         // 组装与校验统一委托领域工厂（经 toDomains 逐元素调 Order.create），
@@ -99,7 +95,7 @@ public class OrderServiceImpl implements OrderService {
 
         // 业务查重：商户单号重复属业务冲突，整批失败（save 前逐单预检）
         List<String> outOrderNos = orders.stream().map(Order::getOutTradeNo).toList();
-        List<String> existsOutOrderNos = existsAnyByMerchantAndOutTradeNos(merchantId, outOrderNos);
+        List<String> existsOutOrderNos = existsAnyByMerchantNoAndOutTradeNos(merchantNo, outOrderNos);
         if (!existsOutOrderNos.isEmpty()) {
             throw new BusinessException(OrderErrorCode.ORDER_DUPLICATE_OUT_TRADE_NO,
                     "商户订单号已存在: " + String.join(",", existsOutOrderNos));
@@ -125,7 +121,7 @@ public class OrderServiceImpl implements OrderService {
                 .orderType(OrderType.ORDER.getCode())
                 .orderNo(order.getOrderNo())
                 .outTradeNo(order.getOutTradeNo())
-                .merchantId(order.getMerchantId())
+                .merchantNo(order.getMerchantNo())
                 .amount(order.getAmount())
                 .status(order.getStatus().getCode())
                 .statusDesc(order.getStatus().getDesc())
@@ -137,34 +133,6 @@ public class OrderServiceImpl implements OrderService {
         OrderEntity entity = orderRepository.findByOrderNo(orderNo)
                 .orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
         return dtoConverter.toQueryDTO(entity);
-    }
-
-    /**
-     * 分页查询订单（单表口径）：过滤字段经 {@link OrderPageQueryReqDTO} 承载，
-     * 映射为仓储查询条件 {@link OrderPageQuery}（createdAt 为 yyyy-MM-dd HH:mm:ss 字符串），
-     * 按 created_at 倒序。
-     */
-    @Override
-    public Page<OrderQueryRespDTO> page(OrderPageQueryReqDTO request) {
-        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        var query = new OrderPageQuery(
-                request.getOrderNo(),
-                request.getMerchantId(),
-                request.getOutTradeNo(),
-                request.getStatus(),
-                request.getPayChannel(),
-                request.getPayType(),
-                request.getSubject(),
-                request.getChannelOrderNo(),
-                request.getCreatedAtFrom() == null ? null
-                        : LocalDateTime.parse(request.getCreatedAtFrom(), fmt),
-                request.getCreatedAtTo() == null ? null
-                        : LocalDateTime.parse(request.getCreatedAtTo(), fmt));
-        var result = orderRepository.page(request.getPage(), request.getSize(), query);
-        List<OrderQueryRespDTO> list = result.getRecords().stream()
-                .map(dtoConverter::toQuerySimpleDTO)
-                .toList();
-        return Page.of(request.getPage(), request.getSize(), result.getTotal(), list);
     }
 
     /**
@@ -188,11 +156,11 @@ public class OrderServiceImpl implements OrderService {
     }
 
 
-    private boolean existsByMerchantAndOutTradeNo(Long merchantId, String outTradeNo) {
-        return orderRepository.existsByMerchantAndOutTradeNo(merchantId, outTradeNo);
+    private boolean existsByMerchantNoAndOutTradeNo(Integer merchantNo, String outTradeNo) {
+        return orderRepository.existsByMerchantNoAndOutTradeNo(merchantNo, outTradeNo);
     }
 
-    private List<String> existsAnyByMerchantAndOutTradeNos(Long merchantId, List<String> outTradeNos) {
-        return orderRepository.existsAnyByMerchantAndOutTradeNos(merchantId, outTradeNos);
+    private List<String> existsAnyByMerchantNoAndOutTradeNos(Integer merchantNo, List<String> outTradeNos) {
+        return orderRepository.existsAnyByMerchantNoAndOutTradeNos(merchantNo, outTradeNos);
     }
 }

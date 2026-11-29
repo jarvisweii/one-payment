@@ -13,7 +13,7 @@ class OrderTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 1, 1, 12, 0);
 
     private Order newOrder() {
-        return Order.create(1L, "OUT-1", 1, 2, 100L, "测试商品",
+        return Order.create(202610251, "OUT-1", 1, 2, 100L, "测试商品",
                 "https://notify.example.com", null, null);
     }
 
@@ -21,7 +21,7 @@ class OrderTest {
 
     @Test
     void createShouldApplyDefaults() {
-        Order order = Order.create(1L, "OUT-1", 1, 2, 100L, "测试商品",
+        Order order = Order.create(202610251, "OUT-1", 1, 2, 100L, "测试商品",
                 null, null, null);
         assertThat(order.getStatus()).isEqualTo(OrderStatus.WAIT_PAY);
         assertThat(order.getCurrency()).isEqualTo("CNY");
@@ -37,48 +37,48 @@ class OrderTest {
     }
 
     @Test
-    void createShouldRejectNonPositiveMerchantId() {
-        assertThatThrownBy(() -> Order.create(0L, "OUT-1", 1, 2, 100L, "s", null, null, null))
+    void createShouldRejectNullMerchantNo() {
+        assertThatThrownBy(() -> Order.create(null, "OUT-1", 1, 2, 100L, "s", null, null, null))
                 .isInstanceOf(BusinessException.class);
     }
 
     @Test
     void createShouldRejectBlankOutTradeNo() {
-        assertThatThrownBy(() -> Order.create(1L, " ", 1, 2, 100L, "s", null, null, null))
+        assertThatThrownBy(() -> Order.create(202610251, " ", 1, 2, 100L, "s", null, null, null))
                 .isInstanceOf(BusinessException.class);
     }
 
     @Test
     void createShouldRejectZeroAmount() {
-        assertThatThrownBy(() -> Order.create(1L, "OUT-1", 1, 2, 0L, "s", null, null, null))
+        assertThatThrownBy(() -> Order.create(202610251, "OUT-1", 1, 2, 0L, "s", null, null, null))
                 .isInstanceOf(BusinessException.class);
     }
 
     @Test
     void createShouldRejectAmountOverLimit() {
-        assertThatThrownBy(() -> Order.create(1L, "OUT-1", 1, 2, Order.MAX_AMOUNT + 1, "s", null, null, null))
+        assertThatThrownBy(() -> Order.create(202610251, "OUT-1", 1, 2, Order.MAX_AMOUNT + 1, "s", null, null, null))
                 .isInstanceOf(BusinessException.class);
     }
 
     @Test
     void createShouldAcceptAmountAtLimit() {
-        assertThat(Order.create(1L, "OUT-1", 1, 2, Order.MAX_AMOUNT, "s", null, null, null)
+        assertThat(Order.create(202610251, "OUT-1", 1, 2, Order.MAX_AMOUNT, "s", null, null, null)
                 .getAmount()).isEqualTo(Order.MAX_AMOUNT);
     }
 
     @Test
     void createShouldRejectIllegalPayChannel() {
-        assertThatThrownBy(() -> Order.create(1L, "OUT-1", 0, 2, 100L, "s", null, null, null))
+        assertThatThrownBy(() -> Order.create(202610251, "OUT-1", 0, 2, 100L, "s", null, null, null))
                 .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> Order.create(1L, "OUT-1", 4, 2, 100L, "s", null, null, null))
+        assertThatThrownBy(() -> Order.create(202610251, "OUT-1", 4, 2, 100L, "s", null, null, null))
                 .isInstanceOf(BusinessException.class);
     }
 
     @Test
     void createShouldRejectNullPayTypeAndBlankSubject() {
-        assertThatThrownBy(() -> Order.create(1L, "OUT-1", 1, null, 100L, "s", null, null, null))
+        assertThatThrownBy(() -> Order.create(202610251, "OUT-1", 1, null, 100L, "s", null, null, null))
                 .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> Order.create(1L, "OUT-1", 1, 2, 100L, "", null, null, null))
+        assertThatThrownBy(() -> Order.create(202610251, "OUT-1", 1, 2, 100L, "", null, null, null))
                 .isInstanceOf(BusinessException.class);
     }
 

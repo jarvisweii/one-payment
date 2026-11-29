@@ -9,8 +9,8 @@ import OrderDetailDrawer from './OrderDetailDrawer';
 import { closeOrder, exportOrders, pageOrders } from '@/api/orderService';
 import { createRefund } from '@/api/refundService';
 import { formatYuan, yuanToFen } from '@/utils/format';
-import { CHANNEL_NAME_MAP } from '@/utils/status';
-import { ORDER_STATUS_DESC } from '@/types/order';
+
+import { ORDER_STATUS_DESC, PAY_CHANNEL_MAP } from '@/types/order';
 import type { Order, OrderPageQuery, PayChannel } from '@/types/order';
 
 const STATUS_OPTIONS = Object.keys(ORDER_STATUS_DESC).map((code) => ({
@@ -18,14 +18,14 @@ const STATUS_OPTIONS = Object.keys(ORDER_STATUS_DESC).map((code) => ({
   label: ORDER_STATUS_DESC[Number(code)],
 }));
 
-const CHANNEL_OPTIONS = (Object.keys(CHANNEL_NAME_MAP) as PayChannel[]).map((c) => ({
+const CHANNEL_OPTIONS = (Object.keys(PAY_CHANNEL_MAP) as unknown as PayChannel[]).map((c) => ({
   value: c,
-  label: CHANNEL_NAME_MAP[c],
+  label: PAY_CHANNEL_MAP[c],
 }));
 
 interface FilterFormValues {
   orderNo?: string;
-  merchantId?: string;
+  merchantNo?: string;
   payChannel?: PayChannel;
   status?: number;
   createdAt?: [dayjs.Dayjs, dayjs.Dayjs];
@@ -56,11 +56,11 @@ export default function OrderListPage() {
 
   const toQuery = (values: FilterFormValues): ListQuery => ({
     orderNo: values.orderNo,
-    merchantId: values.merchantId ? Number(values.merchantId) : undefined,
+    merchantNo: values.merchantNo ? Number(values.merchantNo) : undefined,
     payChannel: values.payChannel,
     status: values.status,
-    createdAtFrom: values.createdAt?.[0]?.startOf('day').toISOString(),
-    createdAtTo: values.createdAt?.[1]?.endOf('day').toISOString(),
+    createdAtFrom: values.createdAt?.[0]?.startOf('day').format('YYYY-MM-DD HH:mm:ss'),
+    createdAtTo: values.createdAt?.[1]?.endOf('day').format('YYYY-MM-DD HH:mm:ss'),
   });
 
   const load = useCallback(
@@ -100,13 +100,13 @@ export default function OrderListPage() {
 
   const handleExport = async () => {
     const rows = await exportOrders(filters);
-    const header = ['订单号', '商户业务单号', '商品标题', '商户ID', '渠道', '金额(分)', '已退款(分)', '状态', '创建时间'];
+    const header = ['订单号', '商户业务单号', '商品标题', '商户编号', '渠道', '金额(分)', '已退款(分)', '状态', '创建时间'];
     const body = rows.map((o) =>
       [
         o.orderNo,
         o.outTradeNo,
         o.subject,
-        o.merchantId,
+        o.merchantNo,
         o.payChannel,
         o.amount,
         o.refundAmount,
@@ -164,8 +164,8 @@ export default function OrderListPage() {
   const columns: ColumnsType<Order> = [
     { title: '订单号', dataIndex: 'orderNo', width: 190 },
     { title: '商品标题', dataIndex: 'subject', ellipsis: true },
-    { title: '商户', dataIndex: 'merchantName', width: 130 },
-    { title: '渠道', dataIndex: 'payChannel', width: 90, render: (c: PayChannel) => CHANNEL_NAME_MAP[c] },
+    { title: '商户', dataIndex: 'merchantName', width: 130, render: (v?: string) => v ?? '-' },
+    { title: '渠道', dataIndex: 'payChannel', width: 90, render: (c: PayChannel) => PAY_CHANNEL_MAP[c] ?? '-' },
     { title: '金额', dataIndex: 'amount', width: 110, render: (v: number) => formatYuan(v) },
     { title: '已退款', dataIndex: 'refundAmount', width: 110, render: (v: number) => formatYuan(v) },
     {
@@ -223,8 +223,8 @@ export default function OrderListPage() {
         <Form.Item name="orderNo" label="订单号">
           <Input placeholder="支持模糊匹配" allowClear style={{ width: 200 }} />
         </Form.Item>
-        <Form.Item name="merchantId" label="商户ID">
-          <Input placeholder="商户ID" allowClear style={{ width: 120 }} />
+        <Form.Item name="merchantNo" label="商户编号">
+          <Input placeholder="商户编号" allowClear style={{ width: 120 }} />
         </Form.Item>
         <Form.Item name="payChannel" label="渠道">
           <Select placeholder="全部渠道" options={CHANNEL_OPTIONS} allowClear style={{ width: 130 }} />

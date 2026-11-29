@@ -25,6 +25,7 @@ const MENU_ICONS: Record<string, React.ReactNode> = {
   '/orders': <ShoppingOutlined />,
   '/refunds': <RollbackOutlined />,
   '/users': <TeamOutlined />,
+  '/customer-users': <UserOutlined />,
   '/merchants': <ShopOutlined />,
   '/channels': <ApiOutlined />,
   '/settings': <SettingOutlined />,

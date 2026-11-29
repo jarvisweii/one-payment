@@ -12,7 +12,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.onepay.common.exception.BusinessException;
 import com.onepay.common.exception.SystemException;
 import com.onepay.order.common.enums.OrderStatus;
@@ -25,10 +24,8 @@ import com.onepay.order.dto.OrderBatchCreateReqDTO;
 import com.onepay.order.dto.OrderBatchCreateRespDTO;
 import com.onepay.order.dto.OrderCreateReqDTO;
 import com.onepay.order.dto.OrderCreateRespDTO;
-import com.onepay.order.dto.OrderPageQueryReqDTO;
 import com.onepay.order.dto.OrderQueryRespDTO;
 import com.onepay.order.persistence.entity.OrderEntity;
-import com.onepay.order.persistence.repository.OrderPageQuery;
 import com.onepay.order.persistence.repository.OrderRepository;
 import com.onepay.order.service.domain.Order;
 import java.time.LocalDateTime;
@@ -67,7 +64,7 @@ class OrderServiceTest {
 
     private OrderCreateReqDTO request() {
         return OrderCreateReqDTO.builder()
-                .merchantId(1L).outTradeNo("OUT-1").amount(100L)
+                .merchantNo(202610251).outTradeNo("OUT-1").amount(100L)
                 .payChannel(1).payType(2).subject("测试商品")
                 .notifyUrl("https://notify.example.com")
                 .build();
@@ -80,7 +77,7 @@ class OrderServiceTest {
         List<OrderCreateReqDTO> orders = new ArrayList<>();
         for (int i = 1; i <= n; i++) {
             orders.add(OrderCreateReqDTO.builder()
-                    .merchantId(1L).outTradeNo("OUT-" + i).amount(100L)
+                    .merchantNo(202610251).outTradeNo("OUT-" + i).amount(100L)
                     .payChannel(1).payType(2).subject("测试商品")
                     .build());
         }
@@ -102,7 +99,7 @@ class OrderServiceTest {
         OrderEntity e = new OrderEntity();
         e.setId(1L);
         e.setOrderNo("P20260101000000123456");
-        e.setMerchantId(1L);
+        e.setMerchantNo(202610251);
         e.setOutTradeNo("OUT-1");
         e.setStatus(0);
         e.setAmount(100L);
@@ -168,7 +165,7 @@ class OrderServiceTest {
     void createShouldThrow3004WhenAmountOverLimit() {
         // 金额校验经领域工厂触发
         assertThatThrownBy(() -> service.create(OrderCreateReqDTO.builder()
-                        .merchantId(1L).outTradeNo("OUT-1").amount(Order.MAX_AMOUNT + 1)
+                        .merchantNo(202610251).outTradeNo("OUT-1").amount(Order.MAX_AMOUNT + 1)
                         .payChannel(1).payType(2).subject("测试商品").build()))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(e -> assertThat(((BusinessException) e).getErrorCode().getCode()).isEqualTo(3004));
@@ -178,7 +175,7 @@ class OrderServiceTest {
     @Test
     void createShouldThrow3004WhenIllegalPayChannel() {
         assertThatThrownBy(() -> service.create(OrderCreateReqDTO.builder()
-                        .merchantId(1L).outTradeNo("OUT-1").amount(100L)
+                        .merchantNo(202610251).outTradeNo("OUT-1").amount(100L)
                         .payChannel(4).payType(2).subject("测试商品").build()))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(e -> assertThat(((BusinessException) e).getErrorCode().getCode()).isEqualTo(3004));
@@ -203,7 +200,7 @@ class OrderServiceTest {
     void createShouldDefaultCurrencyAndBlankNotifyUrl() {
         stubSaveFillsId();
         service.create(OrderCreateReqDTO.builder()
-                .merchantId(1L).outTradeNo("OUT-1").amount(100L)
+                .merchantNo(202610251).outTradeNo("OUT-1").amount(100L)
                 .payChannel(1).payType(2).subject("测试商品")
                 .build());
 
@@ -217,92 +214,8 @@ class OrderServiceTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void pageShouldDelegateFiltersToSingleTableQuery() {
-        OrderEntity entity = savedEntity();
-        Page<OrderEntity> mpPage = new Page<>(2, 5);
-        mpPage.setRecords(List.of(entity));
-        mpPage.setTotal(1);
-        ArgumentCaptor<OrderPageQuery> queryCaptor = ArgumentCaptor.forClass(OrderPageQuery.class);
-        when(orderRepository.page(anyLong(), anyLong(), any())).thenReturn(mpPage);
-
-        OrderPageQueryReqDTO request = new OrderPageQueryReqDTO();
-        request.setPage(2);
-        request.setSize(5);
-        request.setMerchantId(1L);
-
-        com.onepay.common.page.Page<OrderQueryRespDTO> result = service.page(request);
-
-        verify(orderRepository).page(eq(2L), eq(5L), queryCaptor.capture());
-        OrderPageQuery query = queryCaptor.getValue();
-        assertThat(query.merchantId()).isEqualTo(1L);
-        assertThat(query.status()).isNull();
-        assertThat(query.orderNo()).isNull();
-        assertThat(query.outTradeNo()).isNull();
-        assertThat(query.payChannel()).isNull();
-        assertThat(query.payType()).isNull();
-        assertThat(query.subject()).isNull();
-        assertThat(query.channelOrderNo()).isNull();
-        assertThat(query.createdAtFrom()).isNull();
-        assertThat(query.createdAtTo()).isNull();
-
-        assertThat(result.getPage()).isEqualTo(2);
-        assertThat(result.getPageSize()).isEqualTo(5);
-        assertThat(result.getTotalPage()).isEqualTo(1);
-        assertThat(result.getTotal()).isEqualTo(1);
-        assertThat(result.getList()).hasSize(1);
-        assertThat(result.getList().get(0).getOrderNo()).isEqualTo("P20260101000000123456");
-        assertThat(result.getList().get(0).getStatusDesc()).isEqualTo("待支付");
-    }
-
-    @Test
-    @SuppressWarnings("unchecked")
-    void pageWithFiltersShouldMapAllCommonFields() {
-        OrderEntity entity = savedEntity();
-        entity.setStatus(OrderStatus.PART_REFUNDED.getCode());
-        Page<OrderEntity> mpPage = new Page<>(1, 10);
-        mpPage.setRecords(List.of(entity));
-        mpPage.setTotal(1);
-        ArgumentCaptor<OrderPageQuery> queryCaptor = ArgumentCaptor.forClass(OrderPageQuery.class);
-        when(orderRepository.page(anyLong(), anyLong(), any())).thenReturn(mpPage);
-
-        OrderPageQueryReqDTO request = new OrderPageQueryReqDTO();
-        request.setOrderNo("P20260101000000123456");
-        request.setMerchantId(1L);
-        request.setOutTradeNo("OUT-1");
-        request.setStatus(OrderStatus.PART_REFUNDED.getCode());
-        request.setPayChannel(1);
-        request.setPayType(2);
-        request.setSubject("测试商品");
-        request.setChannelOrderNo("CH-1");
-        request.setCreatedAtFrom("2026-01-01 00:00:00");
-        request.setCreatedAtTo("2026-01-31 23:59:59");
-
-        var result = service.page(request);
-
-        assertThat(result.getPage()).isEqualTo(1);
-        assertThat(result.getPageSize()).isEqualTo(10);
-        assertThat(result.getTotalPage()).isEqualTo(1);
-        assertThat(result.getTotal()).isEqualTo(1);
-        assertThat(result.getList()).hasSize(1);
-
-        verify(orderRepository).page(anyLong(), anyLong(), queryCaptor.capture());
-        OrderPageQuery query = queryCaptor.getValue();
-        // 6-已部分退款：同表 status 原样精确过滤，不做任何状态映射
-        assertThat(query.status()).isEqualTo(OrderStatus.PART_REFUNDED.getCode());
-        assertThat(query.orderNo()).isEqualTo("P20260101000000123456");
-        assertThat(query.outTradeNo()).isEqualTo("OUT-1");
-        assertThat(query.payChannel()).isEqualTo(1);
-        assertThat(query.payType()).isEqualTo(2);
-        assertThat(query.subject()).isEqualTo("测试商品");
-        assertThat(query.channelOrderNo()).isEqualTo("CH-1");
-        assertThat(query.createdAtFrom()).isEqualTo(LocalDateTime.of(2026, 1, 1, 0, 0, 0));
-        assertThat(query.createdAtTo()).isEqualTo(LocalDateTime.of(2026, 1, 31, 23, 59, 59));
-    }
-
-    @Test
     void createBatchShouldSaveAllAndReturnSuccessCount() {
-        when(orderRepository.existsAnyByMerchantAndOutTradeNos(any(), any()))
+        when(orderRepository.existsAnyByMerchantNoAndOutTradeNos(any(), any()))
                 .thenReturn(List.of());
         stubSaveFillsId();
 
@@ -325,7 +238,7 @@ class OrderServiceTest {
     @Test
     void createBatchShouldRollbackWholeBatchWhenAnyOutTradeNoDuplicate() {
         // 第 2 单商户单号重复（exists 在查重阶段即命中，save 从未被调用）
-        when(orderRepository.existsAnyByMerchantAndOutTradeNos(anyLong(), any()))
+        when(orderRepository.existsAnyByMerchantNoAndOutTradeNos(any(), any()))
                 .thenReturn(List.of("OUT-2"));
 
         assertThatThrownBy(() -> service.createBatch(batchRequest(3)))
@@ -337,7 +250,7 @@ class OrderServiceTest {
 
     @Test
     void createBatchShouldThrowSystemErrorOnUniqueKeyConflictWithoutRetry() {
-        when(orderRepository.existsAnyByMerchantAndOutTradeNos(any(), any()))
+        when(orderRepository.existsAnyByMerchantNoAndOutTradeNos(any(), any()))
                 .thenReturn(List.of());
         doThrow(new DuplicateKeyException("order_no uk"))
                 .when(orderRepository).save(any(OrderEntity.class));

@@ -21,12 +21,12 @@ class ArchitectureTest {
     static final ArchRule domainShouldNotDependOnOuterLayers = noClasses()
             .that().resideInAPackage("..service.domain..")
             .should().dependOnClassesThat().resideInAnyPackage(
-                    "..controller..", "..persistence..", "..service.impl..")
+                    "..controller..", "..persistence..", "..service..impl..")
             .because("领域层必须保持纯粹，不依赖接口层与持久化实现");
 
     @ArchTest
     static final ArchRule implShouldNotDependOnMapper = noClasses()
-            .that().resideInAPackage("..service.impl..")
+            .that().resideInAPackage("..service..impl..")
             .should().dependOnClassesThat().resideInAnyPackage("..persistence.mapper..")
             .because("实现层只经 repository 访问持久化，不得直接依赖 mapper");
 
@@ -34,7 +34,7 @@ class ArchitectureTest {
     static final ArchRule controllerShouldNotDependOnPersistenceOrImpl = noClasses()
             .that().resideInAPackage("..controller..")
             .should().dependOnClassesThat().resideInAnyPackage(
-                    "..persistence..", "..service.impl..")
+                    "..persistence..", "..service..impl..")
             .because("接口层只依赖 service 接口，不得触及持久化与实现细节");
 
     /**
@@ -46,7 +46,7 @@ class ArchitectureTest {
      */
     @ArchTest
     static final ArchRule implShouldNotDependOnControllerExceptDto = noClasses()
-            .that().resideInAPackage("..service.impl..")
+            .that().resideInAPackage("..service..impl..")
             .should(new ArchCondition<>("not depend on controller classes other than dto") {
                 @Override
                 public void check(JavaClass clazz, ConditionEvents events) {

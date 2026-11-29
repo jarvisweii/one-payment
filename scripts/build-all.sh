@@ -7,13 +7,19 @@ if [ ! -x "$MVN" ]; then
   exit 1
 fi
 
-echo "==== [1/3] pay-parent (install -N) ===="
+echo "==== [1/5] pay-parent (install -N) ===="
 cd pay-parent && "$MVN" -q install -N
 
-echo "==== [2/3] pay-common (install) ===="
+echo "==== [2/5] pay-common (install) ===="
 cd ../pay-common && "$MVN" -q install
 
-echo "==== [3/3] pay-order-service (package) ===="
+echo "==== [3/5] pay-order-service (package) ===="
 cd ../pay-order-service && "$MVN" -q package
+
+echo "==== [4/5] pay-merchant-service (package) ===="
+cd ../pay-merchant-service && "$MVN" -q package
+
+echo "==== [5/5] pay-user-service (package) ===="
+cd ../pay-user-service && "$MVN" -q package
 
 echo "==== 构建成功 ===="
