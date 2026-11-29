@@ -9,9 +9,9 @@
 - `backend/` — 后端（Java 21 + Spring Boot）
   - `backend/pay-parent/` — Maven 父工程
   - `backend/pay-common/` — 公共模块
-  - `backend/pay-order-service/` — 订单服务
-  - `backend/pay-merchant-service/` — 商户服务
-  - `backend/pay-user-service/` — 用户服务
+  - `backend/pay-order/` — 订单服务（pay-order-api 对外契约【规划未建】 + pay-order-service 实现）
+  - `backend/pay-merchant/` — 商户服务（同构：api + service）
+  - `backend/pay-user/` — 用户服务（同构：api + service）
   - `backend/sql/` — 数据库脚本
   - `backend/scripts/` — 构建脚本
 - `docs/` — 文档
