@@ -21,7 +21,7 @@ backend/
 │   ├── pay-order-api/         对外契约：Dubbo 接口 + DTO          【规划未建】
 │   └── pay-order-service/     服务实现  库 pay_order（t_order；t_channel_callback 表保留、代码未接入）
 ├── pay-merchant/          商户服务分组目录
-│   ├── pay-merchant-api/      对外契约                            【规划未建】
+│   ├── pay-merchant-api/      对外契约：MerchantApi + 契约 Dto（已建，Dubbo 实现未接）
 │   └── pay-merchant-service/  服务实现  库 pay_merchant（t_merchant、t_merchant_key_pair；t_app_channel_config(+_secret) DDL 已备、代码未落地）
 ├── pay-user/              用户服务分组目录
 │   ├── pay-user-api/          对外契约                            【规划未建】
@@ -44,10 +44,10 @@ backend/
 | 服务 | 端点 | 错误码段 | 鉴权 |
 |---|---|---|---|
 | pay-order-service | `POST /api/v1/orders`（创建）、`POST /api/v1/orders/batch`（批量）、`GET /api/v1/orders/{orderNo}`（单查）、`GET /api/v1/admin/orders`（管理端分页） | 3xxx | 未接入 |
-| pay-merchant-service | `/api/v1/admin/merchants`：GET 分页、POST 创建、PUT `/{id}`、POST `/{id}/audit`（审核）、POST `/{id}/toggle-status`、GET `/{id}`、GET `/{id}/keys/{type}/download`（密钥下载） | 2xxx | 未接入 |
-| pay-user-service | `/api/v1/admin/users`：GET 分页、POST、PUT `/{id}`、POST `/{id}/toggle-status`、POST `/{id}/reset-password`；`/api/v1/admin/customer-users`：GET 分页、POST、PUT `/{id}`、POST `/{id}/toggle-status` | 7xxx | 未接入（密码 BCrypt 哈希，PasswordEncoder 已就位） |
+| pay-merchant-service | `/api/v1/admin/merchants`：GET 分页、POST 创建、PUT `/{merchantNo}`、POST `/{merchantNo}/audit`（审核）、POST `/{merchantNo}/toggle-status`、GET `/{merchantNo}`、GET `/{merchantNo}/keys/{type}/download`（密钥下载） | 2xxx | 未接入 |
+| pay-user-service | `/api/v1/admin/users`：GET 分页、POST、PUT `/{username}`、POST `/{username}/toggle-status`、POST `/{username}/reset-password`；`/api/v1/admin/customer-users`：GET 分页、POST、PUT `/{userNo}`、POST `/{userNo}/toggle-status` | 7xxx | 未接入（密码 BCrypt 哈希，PasswordEncoder 已就位） |
 
-- 对外契约模块（目标，未建）：`pay-order-api` / `pay-merchant-api` / `pay-user-api`——Dubbo 接口 + DTO；前端 HTTP 契约仍留在 service 模块 adapter 层。
+- 对外契约模块：`pay-merchant-api` 已建（MerchantApi + 契约 Dto，见 §4.3）；`pay-order-api` / `pay-user-api` 规划未建——Dubbo 接口 + DTO；前端 HTTP 契约仍留在 service 模块 adapter 层。
 - 统一响应 `ApiResponse`（pay-common）；全局异常兜底 `GlobalExceptionHandler`（pay-common），服务可叠加专属 `@RestControllerAdvice` 处理服务特有异常。
 - 渠道回调入口与商户 HMAC 签名鉴权的**实现已移除**（`t_channel_callback` 表保留、无对应代码）。恢复鉴权时按既定方案落地，不引 Spring Security：请求头 `X-Merchant-Id` / `X-Timestamp` / `X-Nonce` / `X-Signature`，签名串 `merchantId\nMETHOD\nrequestURI\ntimestamp\nnonce\nbody`（HMAC-SHA256 小写 hex、常量时间比较），时间窗 5 分钟，nonce 防重放（生产换 Redis `SETNX + TTL`），白名单仅 swagger / api-docs / actuator；商户隔离：请求 merchantNo 必须等于认证商户，单查越权按「不存在」返回。
 - `application.yml` 不设默认 active profile（启动显式指定）；敏感配置一律 `${ENV_VAR}` 占位，禁止提交明文密钥。
@@ -106,7 +106,7 @@ com.onepay.xxx/
 - **api 模块内容**：Dubbo 接口（`XxxApi`，包 `com.onepay.xxx.api`）+ 入参 / 出参契约对象（`XxxReqDto` / `XxxRespDto`，命名同 §4.4 Dto 后缀）+ 跨服务共享的枚举 / 常量。
 - **api 模块约束**：纯 POJO + 接口；禁 Spring / Web / MyBatis 依赖与任何实现类；字段演进只加不删（序列化兼容）。
 - 面向前端的 HTTP DTO 不进 api 模块（留 `adapter/dto/`），前端契约不走 Dubbo。
-- 当前三个 api 模块均为**规划未建**；建立动作见 §11 开工流程。
+- pay-merchant-api 已建（2026-11-29：MerchantApi 契约 + Dto，纯 POJO，service pom 已依赖）；pay-order-api / pay-user-api 规划未建。
 
 ### 4.4 对象分类与命名（Dto / Cmd / Do / Po / Vo）
 
@@ -199,7 +199,7 @@ com.onepay.xxx/
 ### 6.4 pay-merchant-service — 商户服务
 
 - 库 `pay_merchant`：`t_merchant`、`t_merchant_key_pair` 已接代码；`t_app_channel_config` / `t_app_channel_config_secret` DDL 已备、代码未落地（应用渠道配置为后续领域）。
-- 端点见 §3（含密钥下载）；错误码 2xxx；领域：`domain/model/Merchant.java`。
+- 端点见 §3（含密钥下载）；错误码 2xxx；对外契约：`pay-merchant-api`（MerchantApi：page / create / update / audit / toggleStatus / detail；私钥内容不进契约，仅 detail 返回公钥摘要）；领域：`domain/model/MerchantDo.java`。
 - 红线：
   - 密钥类字段按 §7 平台侧加密后存储；明文密钥禁止进日志、响应 DTO 与异常消息。
   - 审核 / 启停等状态迁移走 `Merchant` 行为方法，禁止直改 status。
@@ -262,7 +262,7 @@ CI（`.github/workflows/ci.yml`）：pay-parent 安装 + pay-common / pay-order-
 - 回调链路（回调端点 + ingest 服务）已移除，`t_channel_callback` 表保留；恢复时按 §4.2 行锁 + 终态幂等模式重新设计。
 - CI 未覆盖 merchant / user 服务。
 - merchant / user 服务的 `application.yml` 仍设 `active: dev`，违反 §5-5，待修正。
-- Dubbo 与 `xxx-api` 契约模块尚未建立（§4.3 / §11，无调用点不预建）。
+- Dubbo 实现未接入：pay-merchant-api 契约已建但无 `@DubboService` 实现（待 Dubbo 版本与注册中心选型定案）；pay-order-api / pay-user-api 未建（§4.3 / §11，无调用点不预建）。
 - **命名规范（Dto / Do / Po / Vo 后缀）的代码迁移已于 2026-11-29 完成**（三个服务全量类重命名 + Vo 归位 `adapter/vo/`）。**待执行的剩余项**：adapter 入参改 record、新增 app 层 `XxxCmd`、MapStruct → MapStructPlus、converter 职责归位（Dto↔Cmd 在 adapter，Cmd→Do 委托工厂在 app，Do→Vo 在 adapter）——完成后 ArchUnit 收紧为「Dto / Vo 不出 adapter」。
 
 ## 11. 新服务开工流程
