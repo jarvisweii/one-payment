@@ -71,10 +71,6 @@ com.onepay.xxx/
 ├── app/              应用层：用例编排（XxxAppService / XxxAppServiceImpl），不承载业务规则
 │   ├── model/          编排入参（XxxCmd 写命令 / XxxQuery 读查询，record）
 │   └── impl/           应用服务实现（事务边界 / 委托领域工厂与仓储）
-│   ├── model/          编排入参（XxxCmd 写命令 / XxxQuery 读查询，record）
-│   └── impl/           应用服务实现（事务边界 / 委托领域工厂与仓储）
-│   ├── model/          编排入参（XxxCmd 写命令 / XxxQuery 读查询，record）
-│   └── impl/           应用服务实现（事务边界 / 委托领域工厂与仓储）
 ├── domain/           领域层：业务规则唯一归属地
 │   ├── model/          充血领域实体（行为方法承载状态迁移）
 │   ├── service/        领域服务（跨实体业务逻辑）
