@@ -16,7 +16,7 @@ import com.onepay.user.domain.enums.AdminRole;
 import com.onepay.user.domain.enums.AdminUserStatus;
 import com.onepay.user.domain.enums.UserErrorCode;
 import com.onepay.user.domain.model.AdminUserDo;
-import com.onepay.user.domain.repository.PageResult;
+import com.onepay.user.domain.model.PageResult;
 import com.onepay.user.domain.service.AdminUserService;
 import java.util.List;
 import org.junit.jupiter.api.Test;

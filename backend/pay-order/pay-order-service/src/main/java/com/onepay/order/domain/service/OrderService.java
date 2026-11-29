@@ -1,8 +1,8 @@
 package com.onepay.order.domain.service;
 
 import com.onepay.order.domain.model.OrderDo;
+import com.onepay.order.domain.model.PageResult;
 import com.onepay.order.domain.repository.OrderPageQuery;
-import com.onepay.order.domain.repository.PageResult;
 import java.util.List;
 
 /**

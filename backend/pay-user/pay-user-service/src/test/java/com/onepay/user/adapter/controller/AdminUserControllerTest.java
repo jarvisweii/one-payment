@@ -23,7 +23,7 @@ import com.onepay.user.app.model.AdminUserUpdateCmd;
 import com.onepay.user.domain.enums.AdminRole;
 import com.onepay.user.domain.enums.AdminUserStatus;
 import com.onepay.user.domain.model.AdminUserDo;
-import com.onepay.user.domain.repository.PageResult;
+import com.onepay.user.domain.model.PageResult;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;

@@ -3,7 +3,7 @@ package com.onepay.order.app;
 import com.onepay.order.app.model.OrderCreateCmd;
 import com.onepay.order.app.model.OrderPageQuery;
 import com.onepay.order.domain.model.OrderDo;
-import com.onepay.order.domain.repository.PageResult;
+import com.onepay.order.domain.model.PageResult;
 import java.util.List;
 
 /**

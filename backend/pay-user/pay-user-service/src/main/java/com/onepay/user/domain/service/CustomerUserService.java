@@ -1,8 +1,8 @@
 package com.onepay.user.domain.service;
 
 import com.onepay.user.domain.model.CustomerUserDo;
+import com.onepay.user.domain.model.PageResult;
 import com.onepay.user.domain.repository.CustomerUserPageQuery;
-import com.onepay.user.domain.repository.PageResult;
 
 /**
  * 普通用户领域服务契约：承载业务实现（userNo 生成与撞库重试、仓储编排），

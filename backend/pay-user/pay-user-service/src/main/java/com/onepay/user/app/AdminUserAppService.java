@@ -5,7 +5,7 @@ import com.onepay.user.app.model.AdminUserPageQuery;
 import com.onepay.user.app.model.AdminUserResetPasswordCmd;
 import com.onepay.user.app.model.AdminUserUpdateCmd;
 import com.onepay.user.domain.model.AdminUserDo;
-import com.onepay.user.domain.repository.PageResult;
+import com.onepay.user.domain.model.PageResult;
 
 /**
  * 管理端用户应用服务（app 层编排）：登录本管理后台的操作人员全生命周期

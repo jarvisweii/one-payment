@@ -1,4 +1,4 @@
-package com.onepay.merchant.domain.repository;
+package com.onepay.merchant.domain.model;
 
 import java.util.List;
 

@@ -57,7 +57,7 @@ class OrderAdminControllerTest {
     @Test
     void pageShouldPassParamsThroughWhenMerchantParamAbsent() throws Exception {
         when(orderAdminAppService.page(any(OrderPageQuery.class)))
-                .thenReturn(com.onepay.order.domain.repository.PageResult.of(1, List.of(savedOrder(0))));
+                .thenReturn(com.onepay.order.domain.model.PageResult.of(1, List.of(savedOrder(0))));
 
         mockMvc.perform(get("/api/v1/admin/orders"))
                 .andExpect(status().isOk())
@@ -82,7 +82,7 @@ class OrderAdminControllerTest {
     @Test
     void pageWithFiltersShouldMapAllCommonFields() throws Exception {
         when(orderAdminAppService.page(any(OrderPageQuery.class)))
-                .thenReturn(com.onepay.order.domain.repository.PageResult.of(1,
+                .thenReturn(com.onepay.order.domain.model.PageResult.of(1,
                         List.of(savedOrder(OrderStatus.PART_REFUNDED.getCode()))));
 
         mockMvc.perform(get("/api/v1/admin/orders")

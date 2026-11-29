@@ -2,8 +2,8 @@ package com.onepay.merchant.domain.service;
 
 import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
+import com.onepay.merchant.domain.model.PageResult;
 import com.onepay.merchant.domain.repository.MerchantPageQuery;
-import com.onepay.merchant.domain.repository.PageResult;
 import java.util.List;
 
 /**

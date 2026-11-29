@@ -1,8 +1,8 @@
 package com.onepay.user.domain.service;
 
 import com.onepay.user.domain.model.AdminUserDo;
+import com.onepay.user.domain.model.PageResult;
 import com.onepay.user.domain.repository.AdminUserPageQuery;
-import com.onepay.user.domain.repository.PageResult;
 
 /**
  * 管理端用户领域服务契约：承载业务实现（唯一键查重、仓储编排），

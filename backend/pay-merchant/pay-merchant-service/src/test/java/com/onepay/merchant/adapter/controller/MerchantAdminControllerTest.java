@@ -24,7 +24,7 @@ import com.onepay.merchant.app.model.MerchantUpdateCmd;
 import com.onepay.merchant.domain.enums.MerchantStatus;
 import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
-import com.onepay.merchant.domain.repository.PageResult;
+import com.onepay.merchant.domain.model.PageResult;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;

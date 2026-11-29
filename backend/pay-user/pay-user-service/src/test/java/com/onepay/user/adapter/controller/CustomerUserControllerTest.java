@@ -21,7 +21,7 @@ import com.onepay.user.app.model.CustomerUserPageQuery;
 import com.onepay.user.app.model.CustomerUserUpdateCmd;
 import com.onepay.user.domain.enums.CustomerUserStatus;
 import com.onepay.user.domain.model.CustomerUserDo;
-import com.onepay.user.domain.repository.PageResult;
+import com.onepay.user.domain.model.PageResult;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;

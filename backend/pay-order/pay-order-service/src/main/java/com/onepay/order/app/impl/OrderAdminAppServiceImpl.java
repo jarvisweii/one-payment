@@ -3,7 +3,7 @@ package com.onepay.order.app.impl;
 import com.onepay.order.app.OrderAdminAppService;
 import com.onepay.order.app.model.OrderPageQuery;
 import com.onepay.order.domain.model.OrderDo;
-import com.onepay.order.domain.repository.PageResult;
+import com.onepay.order.domain.model.PageResult;
 import com.onepay.order.domain.service.OrderService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

@@ -7,7 +7,7 @@ import static org.mockito.Mockito.when;
 import com.onepay.order.app.model.OrderPageQuery;
 import com.onepay.order.domain.enums.OrderStatus;
 import com.onepay.order.domain.model.OrderDo;
-import com.onepay.order.domain.repository.PageResult;
+import com.onepay.order.domain.model.PageResult;
 import com.onepay.order.domain.service.OrderService;
 import java.time.LocalDateTime;
 import java.util.List;

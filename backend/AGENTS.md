@@ -72,7 +72,7 @@ com.onepay.xxx/
 │   ├── model/          编排入参（XxxCmd 写命令 / XxxQuery 读查询，record）
 │   └── impl/           应用服务实现（事务边界 / 委托领域工厂与仓储）
 ├── domain/           领域层：业务规则唯一归属地
-│   ├── model/          充血领域实体（行为方法承载状态迁移）
+│   ├── model/          充血领域实体（行为方法承载状态迁移）+ 通用载体（PageResult）
 │   ├── service/        领域服务接口（实现类位于 service/impl/，@Service 注入仓储接口；domain 层唯一 Spring 豁免点）
 │   ├── repository/     仓储接口（实现由 infrastructure 提供）
 │   ├── gateway/        外部服务防腐层接口（实现由 infrastructure 提供）
@@ -121,6 +121,7 @@ com.onepay.xxx/
 | app | 编排入参 | 写命令 `XxxCmd`（批量 `XxxBatchCmd`）；读查询复用 domain 的 `XxxPageQuery` | record | app 出参为领域对象 Do；Cmd 不进 domain |
 | domain | 领域对象 | `XxxDo`（OrderDo / MerchantDo / AdminUserDo…） | 充血 class（禁 setter、静态工厂、行为方法） | Do 的定义唯一归 domain；adapter / app 编排与出参转换可引用（依赖方向 adapter→app→domain 合法） |
 | infrastructure | 持久化对象 | `XxxPo`（OrderPo / MerchantPo…） | @Data（表映射，纯 getter/setter） | Po 不出 infrastructure（仓储接口出入参均为 Do） |
+| domain | 通用载体 | `PageResult<T>`（不套 Do 后缀） | record | 分页结果载体，定义在 `domain/model/`；仓储接口、领域服务、app 出参共用（与 pay-common 的 PageRequest / PageResponse 同构，属命名规则显式例外） |
 
 - 前端视图 Vo 与 Dubbo 契约 Dto（`xxx-api` 的 `XxxReqDto` / `XxxRespDto`）**分离**：二者字段可能相近但演进节奏独立，不得混用。
 - 对象流向（以创建订单为例）：
