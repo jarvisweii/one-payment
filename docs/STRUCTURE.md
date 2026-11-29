@@ -11,20 +11,24 @@
 ### 1.1 模块清单与依赖关系
 
 ```
+backend/                                  ← 后端根目录（2026-11-29 目录结构调整：后端内容统一收拢）
 pay-parent (pom)                          ← 纯版本管理父 POM，无 <modules>，版本由 <revision> 统一
    ↑ <parent> 继承
    ├── pay-common (jar)                    ← 响应包装 / 错误码 / 异常 / 分页 / 工具
    │      ↑ dependency（${revision} 统一版本）
    │      └── pay-order-service (jar)      ← 订单服务（当前唯一业务服务）
    ├── sql/（非 Maven 模块）                ← pay_order / pay_merchant 两库 DDL + 约定
-   └── frontend/（非 Maven 模块）            ← 管理端前端（React 18 + TS + Vite + Ant Design 5，内置 mock）
+   └── scripts/（非 Maven 模块）            ← build-all.sh 全仓构建脚本
+
+frontend/（非 Maven 模块）                  ← 管理端前端（React 18 + TS + Vite + Ant Design 5，内置 mock）
+docs/（根目录）                             ← 结构定案与错误码分配文档
 ```
 
 - `pay-parent/pom.xml`：Boot 3.2.5 / SC 2023.0.1 / SCA 2023.0.1.0 / MyBatis-Plus 3.5.7 / MapStruct 1.5.5.Final / Lombok 1.18.32，Java 21；project version 由 `<revision>1.0.0-SNAPSHOT</revision>` 统一管理（flatten 插件在 install/deploy 时还原为字面版本）；dependencyManagement 只管第三方 BOM 与显式版本，**明确注释"不写 `<modules>`"**，且不托管内部构件（`com.onepay` 构件不在父 POM dependencyManagement 中）。
 - `pay-order-service/pom.xml`：parent/project 版本与 pay-common 依赖均写 `${revision}`，版本单点维护。
 - `pay-common/pom.xml`：继承 pay-parent，直接依赖 `spring-boot-starter-web` + `starter-validation`（compile scope）——这是为了 ApiResponse / GlobalExceptionHandler / PageRequest 的注解需要。
 - `frontend/`（非 Maven 模块）：管理端前端独立运行（`npm install && npm run dev`），mock 数据在内存中，不依赖后端。
-- 根目录无聚合 POM；跨模块构建由 `scripts/build-all.sh` 按依赖序串联。`README.md` / `AGENTS.md` 已反映真实结构、构建命令与前端说明。
+- 根目录无聚合 POM；跨模块构建由 `backend/scripts/build-all.sh` 按依赖序串联。`README.md` / `AGENTS.md` 已反映真实结构、构建命令与前端说明。
 
 ### 1.2 包结构树（pay-order-service 实际现状）
 
