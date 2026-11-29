@@ -2,39 +2,37 @@ package com.onepay.user.app.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.onepay.common.exception.BusinessException;
 import com.onepay.user.app.model.AdminUserCreateCmd;
+import com.onepay.user.app.model.AdminUserPageQuery;
 import com.onepay.user.app.model.AdminUserResetPasswordCmd;
 import com.onepay.user.app.model.AdminUserUpdateCmd;
 import com.onepay.user.domain.enums.AdminRole;
 import com.onepay.user.domain.enums.AdminUserStatus;
 import com.onepay.user.domain.enums.UserErrorCode;
 import com.onepay.user.domain.model.AdminUserDo;
-import com.onepay.user.domain.repository.AdminUserPageQuery;
-import com.onepay.user.domain.repository.AdminUserRepository;
 import com.onepay.user.domain.repository.PageResult;
-import java.time.LocalDateTime;
+import com.onepay.user.domain.service.AdminUserService;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+/**
+ * 管理端用户应用服务测试（app 层）：验证密码哈希与对领域服务的委托。
+ * 业务实现（查重、定位、状态迁移）由领域服务测试覆盖。
+ */
 @ExtendWith(MockitoExtension.class)
 class AdminUserAppServiceImplTest {
 
     @Mock
-    private AdminUserRepository adminUserRepository;
+    private AdminUserService adminUserService;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -44,8 +42,7 @@ class AdminUserAppServiceImplTest {
 
     private AdminUserDo user(String username, int status) {
         return AdminUserDo.restore(1L, username, "张三", AdminRole.OPERATOR, "a@b.com", "13800000000",
-                "$2a$10hash", AdminUserStatus.fromCode(status), null,
-                LocalDateTime.of(2026, 10, 25, 0, 0), null);
+                "$2a$10hash", AdminUserStatus.fromCode(status), null, null, null);
     }
 
     private AdminUserCreateCmd createCmd() {
@@ -56,72 +53,62 @@ class AdminUserAppServiceImplTest {
     // ==================== page ====================
 
     @Test
-    void pageShouldDelegateFiltersToRepository() {
-        when(adminUserRepository.page(eq(2L), eq(5L), any(AdminUserPageQuery.class)))
+    void pageShouldDelegateToDomainService() {
+        var domainQuery = new com.onepay.user.domain.repository.AdminUserPageQuery("op", "张", 2, 1);
+        when(adminUserService.page(2, 5, domainQuery))
                 .thenReturn(PageResult.of(1, List.of(user("op001", 1))));
 
-        var result = service.page(new com.onepay.user.app.model.AdminUserPageQuery(2, 5, "op", "张", 2, 1));
+        var result = service.page(new AdminUserPageQuery(2, 5, "op", "张", 2, 1));
 
         assertThat(result.total()).isEqualTo(1);
-        assertThat(result.records()).hasSize(1);
-        assertThat(result.records().get(0).getRole().getDesc()).isEqualTo("运营");
-        assertThat(result.records().get(0).getStatus().getDesc()).isEqualTo("启用");
-        ArgumentCaptor<AdminUserPageQuery> captor = ArgumentCaptor.forClass(AdminUserPageQuery.class);
-        verify(adminUserRepository).page(eq(2L), eq(5L), captor.capture());
-        assertThat(captor.getValue().username()).isEqualTo("op");
-        assertThat(captor.getValue().name()).isEqualTo("张");
-        assertThat(captor.getValue().role()).isEqualTo(2);
-        assertThat(captor.getValue().status()).isEqualTo(1);
+        assertThat(result.records().get(0).getUsername()).isEqualTo("op001");
+        verify(adminUserService).page(2, 5, domainQuery);
     }
 
     // ==================== create ====================
 
     @Test
-    void createShouldHashPasswordAndSave() {
-        when(adminUserRepository.existsByUsername("op001")).thenReturn(false);
+    void createShouldHashPasswordAndDelegate() {
         when(passwordEncoder.encode("secret123")).thenReturn("$2a$10encoded");
+        when(adminUserService.create("op001", "张三", AdminRole.OPERATOR, "a@b.com", "13800000000",
+                "$2a$10encoded")).thenReturn(user("op001", 1));
 
         AdminUserDo resp = service.create(createCmd());
 
         assertThat(resp.getUsername()).isEqualTo("op001");
-        assertThat(resp.getRole().getDesc()).isEqualTo("运营");
-        assertThat(resp.getStatus().getDesc()).isEqualTo("启用");
-        ArgumentCaptor<AdminUserDo> captor = ArgumentCaptor.forClass(AdminUserDo.class);
-        verify(adminUserRepository).save(captor.capture());
-        assertThat(captor.getValue().getPasswordHash()).isEqualTo("$2a$10encoded");
-        assertThat(captor.getValue().getPasswordHash()).doesNotContain("secret123");
-        assertThat(captor.getValue().getRole().getCode()).isEqualTo(AdminRole.OPERATOR.getCode());
-        assertThat(captor.getValue().getStatus().getCode()).isEqualTo(AdminUserStatus.ENABLED.getCode());
+        verify(adminUserService).create("op001", "张三", AdminRole.OPERATOR, "a@b.com",
+                "13800000000", "$2a$10encoded");
     }
 
     @Test
-    void createShouldFail7001WhenUsernameExists() {
-        when(adminUserRepository.existsByUsername("op001")).thenReturn(true);
+    void createShouldPropagate7001FromDomainService() {
+        when(passwordEncoder.encode("secret123")).thenReturn("$2a$10encoded");
+        when(adminUserService.create("op001", "张三", AdminRole.OPERATOR, "a@b.com", "13800000000",
+                "$2a$10encoded")).thenThrow(new BusinessException(UserErrorCode.ADMIN_USERNAME_EXISTS));
 
         assertThatThrownBy(() -> service.create(createCmd()))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(UserErrorCode.ADMIN_USERNAME_EXISTS);
-        verify(adminUserRepository, never()).save(any());
     }
 
     // ==================== update ====================
 
     @Test
-    void updateShouldEditNameEmailPhoneAndKeepImmutableFields() {
-        when(adminUserRepository.findByUsername("op001")).thenReturn(Optional.of(user("op001", 1)));
+    void updateShouldDelegateToDomainService() {
+        when(adminUserService.update("op001", "王五", "w@b.com", "13900000000"))
+                .thenReturn(user("op001", 1));
 
         var resp = service.update(new AdminUserUpdateCmd("op001", "王五", "w@b.com", "13900000000"));
 
-        assertThat(resp.getName()).isEqualTo("王五");
         assertThat(resp.getUsername()).isEqualTo("op001");
-        assertThat(resp.getRole().getCode()).isEqualTo(AdminRole.OPERATOR.getCode());
-        verify(adminUserRepository).update(any(AdminUserDo.class));
+        verify(adminUserService).update("op001", "王五", "w@b.com", "13900000000");
     }
 
     @Test
-    void updateShouldFail7002WhenNotFound() {
-        when(adminUserRepository.findByUsername("ghost")).thenReturn(Optional.empty());
+    void updateShouldPropagate7002FromDomainService() {
+        when(adminUserService.update("ghost", "王五", "w@b.com", "13900000000"))
+                .thenThrow(new BusinessException(UserErrorCode.ADMIN_USER_NOT_FOUND));
 
         assertThatThrownBy(() -> service.update(new AdminUserUpdateCmd("ghost", "王五", "w@b.com", "13900000000")))
                 .isInstanceOf(BusinessException.class)
@@ -132,50 +119,34 @@ class AdminUserAppServiceImplTest {
     // ==================== toggleStatus ====================
 
     @Test
-    void toggleStatusShouldFlipToDisabled() {
-        when(adminUserRepository.findByUsername("op001")).thenReturn(Optional.of(user("op001", 1)));
+    void toggleStatusShouldDelegateToDomainService() {
+        when(adminUserService.toggleStatus("op001")).thenReturn(user("op001", 1));
 
         var resp = service.toggleStatus("op001");
 
-        assertThat(resp.getStatus().getDesc()).isEqualTo("禁用");
-        verify(adminUserRepository).update(any(AdminUserDo.class));
+        assertThat(resp.getUsername()).isEqualTo("op001");
+        verify(adminUserService).toggleStatus("op001");
     }
 
     @Test
-    void toggleStatusShouldFail7003ForSuperAdmin() {
-        when(adminUserRepository.findByUsername("admin")).thenReturn(Optional.of(user("admin", 1)));
+    void toggleStatusShouldPropagate7003FromDomainService() {
+        when(adminUserService.toggleStatus("admin"))
+                .thenThrow(new BusinessException(UserErrorCode.ADMIN_SUPER_PROTECTED));
 
         assertThatThrownBy(() -> service.toggleStatus("admin"))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(UserErrorCode.ADMIN_SUPER_PROTECTED);
-        verify(adminUserRepository, never()).update(any());
     }
 
     // ==================== resetPassword ====================
 
     @Test
-    void resetPasswordShouldStoreHashedPassword() {
-        when(adminUserRepository.findByUsername("op001")).thenReturn(Optional.of(user("op001", 1)));
+    void resetPasswordShouldHashAndDelegate() {
         when(passwordEncoder.encode("newpass1")).thenReturn("$2a$10newhash");
 
         service.resetPassword(new AdminUserResetPasswordCmd("op001", "newpass1"));
 
-        ArgumentCaptor<AdminUserDo> captor = ArgumentCaptor.forClass(AdminUserDo.class);
-        verify(adminUserRepository).update(captor.capture());
-        assertThat(captor.getValue().getPasswordHash()).isEqualTo("$2a$10newhash");
-        assertThat(captor.getValue().getPasswordHash()).doesNotContain("newpass1");
-    }
-
-    @Test
-    void resetPasswordShouldFail7002WhenNotFound() {
-        when(adminUserRepository.findByUsername("ghost")).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.resetPassword(new AdminUserResetPasswordCmd("ghost", "newpass1")))
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(UserErrorCode.ADMIN_USER_NOT_FOUND);
-        verify(adminUserRepository, never()).update(any());
-        verify(passwordEncoder, never()).encode(any());
+        verify(adminUserService).resetPassword("op001", "$2a$10newhash");
     }
 }

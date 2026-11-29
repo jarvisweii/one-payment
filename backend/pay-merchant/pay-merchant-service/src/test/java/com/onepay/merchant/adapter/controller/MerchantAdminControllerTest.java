@@ -17,7 +17,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.onepay.common.exception.GlobalExceptionHandler;
 import com.onepay.merchant.adapter.converter.MerchantDtoConverterImpl;
 import com.onepay.merchant.adapter.converter.MerchantVoConverterImpl;
-import com.onepay.merchant.adapter.dto.MerchantAuditReqDto;
 import com.onepay.merchant.app.MerchantAdminAppService;
 import com.onepay.merchant.app.model.MerchantAuditCmd;
 import com.onepay.merchant.app.model.MerchantCreateCmd;

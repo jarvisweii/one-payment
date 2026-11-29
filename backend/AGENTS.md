@@ -73,7 +73,7 @@ com.onepay.xxx/
 │   └── impl/           应用服务实现（事务边界 / 委托领域工厂与仓储）
 ├── domain/           领域层：业务规则唯一归属地
 │   ├── model/          充血领域实体（行为方法承载状态迁移）
-│   ├── service/        领域服务（跨实体业务逻辑）
+│   ├── service/        领域服务（@Service，注入仓储接口编排业务实现；domain 层唯一 Spring 豁免点）
 │   ├── repository/     仓储接口（实现由 infrastructure 提供）
 │   ├── gateway/        外部服务防腐层接口（实现由 infrastructure 提供）
 │   └── enums/          领域枚举（带语义方法）

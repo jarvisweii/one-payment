@@ -1,41 +1,34 @@
 package com.onepay.merchant.app.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.onepay.common.exception.BusinessException;
 import com.onepay.merchant.app.model.MerchantAuditCmd;
 import com.onepay.merchant.app.model.MerchantCreateCmd;
 import com.onepay.merchant.app.model.MerchantPageQuery;
 import com.onepay.merchant.app.model.MerchantUpdateCmd;
-import com.onepay.merchant.domain.enums.MerchantErrorCode;
 import com.onepay.merchant.domain.enums.MerchantStatus;
 import com.onepay.merchant.domain.model.MerchantDo;
-import com.onepay.merchant.domain.model.MerchantKeyPairDo;
-import com.onepay.merchant.domain.repository.MerchantRepository;
 import com.onepay.merchant.domain.repository.PageResult;
+import com.onepay.merchant.domain.service.MerchantService;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+/**
+ * 商户管理端应用服务测试（app 层）：验证对领域服务的委托与参数透传。
+ * 业务实现（单号生成、审核编排、密钥生成）由领域服务测试覆盖。
+ */
 @ExtendWith(MockitoExtension.class)
 class MerchantAdminAppServiceImplTest {
 
     @Mock
-    private MerchantRepository merchantRepository;
+    private MerchantService merchantService;
 
     @InjectMocks
     private MerchantAdminAppServiceImpl service;
@@ -46,185 +39,93 @@ class MerchantAdminAppServiceImplTest {
                 null, "", LocalDateTime.of(2026, 10, 25, 0, 0), null);
     }
 
-    private MerchantCreateCmd createCmd() {
-        return new MerchantCreateCmd("测试商户", "张三", "13800000000", "a@b.com", 60, "");
-    }
-
     // ==================== page ====================
 
     @Test
-    void pageShouldDelegateFiltersToRepository() {
-        when(merchantRepository.page(anyLong(), anyLong(), any()))
+    void pageShouldDelegateToDomainService() {
+        var appQuery = new com.onepay.merchant.app.model.MerchantPageQuery(2, 5, "测试", 0, null, null);
+        var domainQuery = new com.onepay.merchant.domain.repository.MerchantPageQuery(
+                "测试", 0, null, null);
+        when(merchantService.page(2, 5, domainQuery))
                 .thenReturn(PageResult.of(1, List.of(merchant(202610251, 0))));
 
-        var result = service.page(new MerchantPageQuery(2, 5, "测试", 0,
-                LocalDateTime.of(2026, 10, 1, 0, 0), LocalDateTime.of(2026, 10, 31, 23, 59, 59)));
+        var result = service.page(appQuery);
 
         assertThat(result.total()).isEqualTo(1);
-        assertThat(result.records()).hasSize(1);
-        ArgumentCaptor<com.onepay.merchant.domain.repository.MerchantPageQuery> captor =
-                ArgumentCaptor.forClass(com.onepay.merchant.domain.repository.MerchantPageQuery.class);
-        verify(merchantRepository).page(eq(2L), eq(5L), captor.capture());
-        assertThat(captor.getValue().name()).isEqualTo("测试");
-        assertThat(captor.getValue().status()).isZero();
-        assertThat(captor.getValue().createdAtFrom()).isEqualTo(LocalDateTime.of(2026, 10, 1, 0, 0));
-        assertThat(captor.getValue().createdAtTo()).isEqualTo(LocalDateTime.of(2026, 10, 31, 23, 59, 59));
+        assertThat(result.records().get(0).getMerchantNo()).isEqualTo(202610251);
+        verify(merchantService).page(2, 5, domainQuery);
     }
 
     // ==================== create ====================
 
     @Test
-    void createShouldGenerateMerchantNoAndSave() {
-        MerchantDo merchant = service.create(createCmd());
+    void createShouldDelegateCmdFieldsToDomainService() {
+        MerchantDo created = merchant(202610251, 0);
+        when(merchantService.create("测试商户", "张三", "13800000000", "a@b.com", 60, ""))
+                .thenReturn(created);
 
-        assertThat(merchant.getMerchantNo()).isBetween(1, 999_999_999);
-        assertThat(merchant.getStatus()).isEqualTo(MerchantStatus.WAIT_AUDIT);
-        ArgumentCaptor<MerchantDo> captor = ArgumentCaptor.forClass(MerchantDo.class);
-        verify(merchantRepository).save(captor.capture());
-        assertThat(captor.getValue().getName()).isEqualTo("测试商户");
+        MerchantDo merchant = service.create(new MerchantCreateCmd(
+                "测试商户", "张三", "13800000000", "a@b.com", 60, ""));
+
+        assertThat(merchant).isSameAs(created);
+        verify(merchantService).create("测试商户", "张三", "13800000000", "a@b.com", 60, "");
     }
 
     // ==================== audit ====================
 
     @Test
-    void auditApproveShouldWriteTwoKeyPairRowsAndEnable() {
-        when(merchantRepository.findByMerchantNo(202610251))
-                .thenReturn(Optional.of(merchant(202610251, 0)));
+    void auditShouldPassMerchantNoAndApprovedWithDefaultAuditBy() {
+        when(merchantService.audit(202610251, true, "admin")).thenReturn(merchant(202610251, 1));
 
-        MerchantDo merchant = service.audit(new MerchantAuditCmd(202610251, true, null));
+        MerchantDo merchant = service.audit(new MerchantAuditCmd(202610251, true, "备注"));
 
         assertThat(merchant.getStatus()).isEqualTo(MerchantStatus.ENABLED);
-        assertThat(merchant.getAuditBy()).isEqualTo("admin");
-        assertThat(merchant.getAuditTime()).isNotNull();
-        ArgumentCaptor<MerchantKeyPairDo> captor = ArgumentCaptor.forClass(MerchantKeyPairDo.class);
-        verify(merchantRepository, times(2)).saveKeyPair(captor.capture());
-        List<MerchantKeyPairDo> rows = captor.getAllValues();
-        assertThat(rows).extracting(MerchantKeyPairDo::getType)
-                .containsExactly(MerchantKeyPairDo.TYPE_MERCHANT, MerchantKeyPairDo.TYPE_PLATFORM);
-        assertThat(rows).allSatisfy(row -> {
-            assertThat(row.getMerchantNo()).isEqualTo(202610251);
-            assertThat(row.getPublicKey()).isNotBlank();
-            assertThat(row.getPrivateKey()).isNotBlank();
-        });
-        verify(merchantRepository).update(any(MerchantDo.class));
+        verify(merchantService).audit(202610251, true, "admin");
     }
 
-    @Test
-    void auditRejectShouldNotWriteKeyPairs() {
-        when(merchantRepository.findByMerchantNo(202610251))
-                .thenReturn(Optional.of(merchant(202610251, 0)));
-
-        MerchantDo merchant = service.audit(new MerchantAuditCmd(202610251, false, "资料不全"));
-
-        assertThat(merchant.getStatus()).isEqualTo(MerchantStatus.REJECTED);
-        verify(merchantRepository, never()).saveKeyPair(any());
-    }
+    // ==================== update / toggle / detail ====================
 
     @Test
-    void auditShouldFail2002WhenReAuditingEnabledMerchant() {
-        when(merchantRepository.findByMerchantNo(202610251))
-                .thenReturn(Optional.of(merchant(202610251, 1)));
+    void updateShouldDelegateCmdFieldsToDomainService() {
+        when(merchantService.update(202610251, "新名称", "李四", "13900000000", "new@b.com", 100, "改"))
+                .thenReturn(merchant(202610251, 2));
 
-        assertThatThrownBy(() -> service.audit(new MerchantAuditCmd(202610251, true, null)))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).getErrorCode())
-                .isEqualTo(MerchantErrorCode.MERCHANT_STATUS_ERROR);
-        verify(merchantRepository, never()).saveKeyPair(any());
-    }
-
-    // ==================== toggleStatus ====================
-
-    @Test
-    void toggleStatusShouldSwitchEnabledToDisabled() {
-        when(merchantRepository.findByMerchantNo(202610251))
-                .thenReturn(Optional.of(merchant(202610251, 1)));
-
-        MerchantDo merchant = service.toggleStatus(202610251);
+        MerchantDo merchant = service.update(new MerchantUpdateCmd(
+                202610251, "新名称", "李四", "13900000000", "new@b.com", 100, "改"));
 
         assertThat(merchant.getStatus()).isEqualTo(MerchantStatus.DISABLED);
+        verify(merchantService).update(202610251, "新名称", "李四", "13900000000", "new@b.com", 100, "改");
     }
 
     @Test
-    void toggleStatusShouldFail2002ForWaitAudit() {
-        when(merchantRepository.findByMerchantNo(202610251))
-                .thenReturn(Optional.of(merchant(202610251, 0)));
+    void toggleStatusShouldDelegateToDomainService() {
+        when(merchantService.toggleStatus(202610251)).thenReturn(merchant(202610251, 2));
 
-        assertThatThrownBy(() -> service.toggleStatus(202610251))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).getErrorCode())
-                .isEqualTo(MerchantErrorCode.MERCHANT_STATUS_ERROR);
-    }
-
-    // ==================== update ====================
-
-    @Test
-    void updateShouldEditEditableFieldsAndKeepStatus() {
-        when(merchantRepository.findByMerchantNo(202610251))
-                .thenReturn(Optional.of(merchant(202610251, 2)));
-
-        MerchantDo merchant = service.update(new MerchantUpdateCmd(202610251, "新名称",
-                "李四", "13900000000", "new@b.com", 100, "改"));
-
-        assertThat(merchant.getName()).isEqualTo("新名称");
-        assertThat(merchant.getFeeRate()).isEqualTo(100);
-        assertThat(merchant.getStatus()).isEqualTo(MerchantStatus.DISABLED);
+        assertThat(service.toggleStatus(202610251).getStatus()).isEqualTo(MerchantStatus.DISABLED);
+        verify(merchantService).toggleStatus(202610251);
     }
 
     @Test
-    void updateShouldFail2001WhenMerchantMissing() {
-        when(merchantRepository.findByMerchantNo(999999999)).thenReturn(Optional.empty());
+    void detailShouldDelegateToDomainService() {
+        when(merchantService.requireByMerchantNo(202610251)).thenReturn(merchant(202610251, 1));
 
-        assertThatThrownBy(() -> service.update(new MerchantUpdateCmd(999999999, "新名称",
-                "李四", "13900000000", "new@b.com", 100, "改")))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).getErrorCode())
-                .isEqualTo(MerchantErrorCode.MERCHANT_NOT_FOUND);
+        assertThat(service.detail(202610251).getMerchantNo()).isEqualTo(202610251);
+        verify(merchantService).requireByMerchantNo(202610251);
     }
 
-    // ==================== detail / keyContent ====================
+    @Test
+    void keyPairsShouldDelegateToDomainService() {
+        when(merchantService.keyPairs(202610251)).thenReturn(List.of());
+
+        assertThat(service.keyPairs(202610251)).isEmpty();
+        verify(merchantService).keyPairs(202610251);
+    }
 
     @Test
-    void keyContentShouldReturnPublicOrPrivate() {
-        when(merchantRepository.findByMerchantNo(202610251))
-                .thenReturn(Optional.of(merchant(202610251, 1)));
-        MerchantKeyPairDo pair = MerchantKeyPairDo.restore(202610251, MerchantKeyPairDo.TYPE_MERCHANT,
-                "PUB", "PRIV", null, null);
-        when(merchantRepository.findKeyPair(202610251, MerchantKeyPairDo.TYPE_MERCHANT))
-                .thenReturn(Optional.of(pair));
+    void keyContentShouldDelegateToDomainService() {
+        when(merchantService.keyContent(202610251, 1, "public")).thenReturn("PUB");
 
         assertThat(service.keyContent(202610251, 1, "public")).isEqualTo("PUB");
-        assertThat(service.keyContent(202610251, 1, "private")).isEqualTo("PRIV");
-    }
-
-    @Test
-    void keyContentShouldFail2003WhenMissing() {
-        when(merchantRepository.findByMerchantNo(202610251))
-                .thenReturn(Optional.of(merchant(202610251, 1)));
-        when(merchantRepository.findKeyPair(202610251, MerchantKeyPairDo.TYPE_PLATFORM))
-                .thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.keyContent(202610251, 2, "public"))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).getErrorCode())
-                .isEqualTo(MerchantErrorCode.MERCHANT_KEY_PAIR_MISSING);
-    }
-
-    @Test
-    void keyContentShouldRejectInvalidTypeOrPart() {
-        assertThatThrownBy(() -> service.keyContent(202610251, 9, "public"))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).getErrorCode())
-                .isEqualTo(com.onepay.common.exception.CommonErrorCode.PARAM_ERROR);
-        assertThatThrownBy(() -> service.keyContent(202610251, 1, "both"))
-                .isInstanceOf(BusinessException.class);
-    }
-
-    @Test
-    void auditShouldFail2001WhenMerchantMissing() {
-        when(merchantRepository.findByMerchantNo(999999998)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.audit(new MerchantAuditCmd(999999998, true, null)))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).getErrorCode())
-                .isEqualTo(MerchantErrorCode.MERCHANT_NOT_FOUND);
+        verify(merchantService).keyContent(202610251, 1, "public");
     }
 }
