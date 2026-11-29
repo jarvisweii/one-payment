@@ -6,7 +6,7 @@ import com.onepay.merchant.app.model.MerchantCreateCmd;
 import com.onepay.merchant.app.model.MerchantPageQuery;
 import com.onepay.merchant.app.model.MerchantUpdateCmd;
 import com.onepay.merchant.domain.enums.MerchantChangeStatus;
-import com.onepay.merchant.domain.model.MerchantChangeRequestDo;
+import com.onepay.merchant.domain.model.MerchantChangeLogDo;
 import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
 import java.util.List;
@@ -26,27 +26,27 @@ public interface MerchantAdminAppService {
     /**
      * 提交创建申请：落待审核变更流水（审核通过后登记商户并生成编号）。
      */
-    MerchantChangeRequestDo create(MerchantCreateCmd cmd);
+    MerchantChangeLogDo create(MerchantCreateCmd cmd);
 
     /**
      * 提交更新申请：落待审核变更流水（审核通过后更新商户资料）。
      */
-    MerchantChangeRequestDo update(MerchantUpdateCmd cmd);
+    MerchantChangeLogDo update(MerchantUpdateCmd cmd);
 
     /**
      * 审核变更流水：通过则生效变更，拒绝则仅落审核结果。
      */
-    MerchantChangeRequestDo auditChange(MerchantChangeAuditCmd cmd);
+    MerchantChangeLogDo auditChange(MerchantChangeAuditCmd cmd);
 
     /**
      * 分页查询变更流水（status 可空）。
      */
-    PageResult<MerchantChangeRequestDo> changeRequests(int page, int size, MerchantChangeStatus status);
+    PageResult<MerchantChangeLogDo> changeRequests(int page, int size, MerchantChangeStatus status);
 
     /**
      * 商户变更流水详情。
      */
-    MerchantChangeRequestDo changeRequestDetail(String requestNo);
+    MerchantChangeLogDo changeRequestDetail(String requestNo);
 
     /**
      * 启用 / 禁用切换：仅启用↔禁用（不走审核流，直接生效）。

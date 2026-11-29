@@ -5,7 +5,7 @@ import com.onepay.common.exception.CommonErrorCode;
 import com.onepay.common.page.Page;
 import com.onepay.common.response.ApiResponse;
 import com.onepay.common.response.PageResponse;
-import com.onepay.merchant.adapter.converter.MerchantChangeRequestVoConverter;
+import com.onepay.merchant.adapter.converter.MerchantChangeLogVoConverter;
 import com.onepay.merchant.adapter.converter.MerchantDtoConverter;
 import com.onepay.merchant.adapter.converter.MerchantVoConverter;
 import com.onepay.merchant.adapter.dto.MerchantChangeAuditReqDto;
@@ -13,7 +13,7 @@ import com.onepay.merchant.adapter.dto.MerchantChangePageQueryDto;
 import com.onepay.merchant.adapter.dto.MerchantCreateReqDto;
 import com.onepay.merchant.adapter.dto.MerchantPageQueryDto;
 import com.onepay.merchant.adapter.dto.MerchantUpdateReqDto;
-import com.onepay.merchant.adapter.vo.MerchantChangeRequestVo;
+import com.onepay.merchant.adapter.vo.MerchantChangeLogVo;
 import com.onepay.merchant.adapter.vo.MerchantVo;
 import com.onepay.merchant.app.MerchantAdminAppService;
 import com.onepay.merchant.domain.enums.MerchantChangeStatus;
@@ -48,7 +48,7 @@ public class MerchantAdminController {
     private final MerchantAdminAppService merchantAdminAppService;
     private final MerchantDtoConverter dtoConverter;
     private final MerchantVoConverter voConverter;
-    private final MerchantChangeRequestVoConverter changeRequestVoConverter;
+    private final MerchantChangeLogVoConverter changeRequestVoConverter;
 
     /**
      * 分页查询商户（已生效数据）。
@@ -66,7 +66,7 @@ public class MerchantAdminController {
      */
     @Operation(summary = "提交创建商户申请")
     @PostMapping
-    public ApiResponse<MerchantChangeRequestVo> create(@Valid @RequestBody MerchantCreateReqDto request) {
+    public ApiResponse<MerchantChangeLogVo> create(@Valid @RequestBody MerchantCreateReqDto request) {
         return ApiResponse.success(
                 changeRequestVoConverter.toVo(merchantAdminAppService.create(dtoConverter.toCmd(request))));
     }
@@ -76,7 +76,7 @@ public class MerchantAdminController {
      */
     @Operation(summary = "提交更新商户申请")
     @PutMapping("/{merchantNo}")
-    public ApiResponse<MerchantChangeRequestVo> update(
+    public ApiResponse<MerchantChangeLogVo> update(
             @PathVariable(name = "merchantNo") Integer merchantNo,
             @Valid @RequestBody MerchantUpdateReqDto request) {
         return ApiResponse.success(changeRequestVoConverter.toVo(
@@ -88,7 +88,7 @@ public class MerchantAdminController {
      */
     @Operation(summary = "分页查询商户变更流水")
     @GetMapping("/change-requests")
-    public PageResponse<MerchantChangeRequestVo> changeRequests(
+    public PageResponse<MerchantChangeLogVo> changeRequests(
             @Valid MerchantChangePageQueryDto request) {
         var result = merchantAdminAppService.changeRequests(request.getPage(), request.getSize(),
                 request.getStatus() == null ? null : MerchantChangeStatus.fromCode(request.getStatus()));
@@ -101,7 +101,7 @@ public class MerchantAdminController {
      */
     @Operation(summary = "商户变更流水详情")
     @GetMapping("/change-requests/{requestNo}")
-    public ApiResponse<MerchantChangeRequestVo> changeRequestDetail(
+    public ApiResponse<MerchantChangeLogVo> changeRequestDetail(
             @PathVariable(name = "requestNo") String requestNo) {
         return ApiResponse.success(
                 changeRequestVoConverter.toVo(merchantAdminAppService.changeRequestDetail(requestNo)));
@@ -112,7 +112,7 @@ public class MerchantAdminController {
      */
     @Operation(summary = "审核商户变更流水")
     @PostMapping("/change-requests/{requestNo}/audit")
-    public ApiResponse<MerchantChangeRequestVo> auditChange(
+    public ApiResponse<MerchantChangeLogVo> auditChange(
             @PathVariable(name = "requestNo") String requestNo,
             @Valid @RequestBody MerchantChangeAuditReqDto request) {
         var cmd = new com.onepay.merchant.app.model.MerchantChangeAuditCmd(

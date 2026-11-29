@@ -1,9 +1,9 @@
 package com.onepay.merchant.api;
 
 import com.onepay.merchant.api.dto.MerchantChangeAuditDto;
+import com.onepay.merchant.api.dto.MerchantChangeLogDto;
 import com.onepay.merchant.api.dto.MerchantChangePageQueryDto;
 import com.onepay.merchant.api.dto.MerchantChangePageRespDto;
-import com.onepay.merchant.api.dto.MerchantChangeRequestDto;
 import com.onepay.merchant.api.dto.MerchantCreateDto;
 import com.onepay.merchant.api.dto.MerchantPageQueryDto;
 import com.onepay.merchant.api.dto.MerchantPageRespDto;
@@ -26,17 +26,17 @@ public interface MerchantApi {
     /**
      * 提交创建申请：落待审核变更流水（审核通过后登记商户并生成编号）。
      */
-    MerchantChangeRequestDto create(MerchantCreateDto request);
+    MerchantChangeLogDto create(MerchantCreateDto request);
 
     /**
      * 提交更新申请：落待审核变更流水（审核通过后更新商户资料）。
      */
-    MerchantChangeRequestDto update(MerchantUpdateDto request);
+    MerchantChangeLogDto update(MerchantUpdateDto request);
 
     /**
      * 审核变更流水：通过则生效变更，拒绝则仅落审核结果。
      */
-    MerchantChangeRequestDto auditChange(MerchantChangeAuditDto request);
+    MerchantChangeLogDto auditChange(MerchantChangeAuditDto request);
 
     /**
      * 分页查询变更流水。

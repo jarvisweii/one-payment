@@ -1,19 +1,25 @@
-package com.onepay.merchant.api.dto;
+package com.onepay.merchant.domain.model;
 
-import java.io.Serializable;
+import com.onepay.merchant.domain.enums.MerchantChangeStatus;
+import com.onepay.merchant.domain.enums.MerchantChangeType;
 import java.time.LocalDateTime;
 import lombok.Data;
 
 /**
- * 商户变更流水契约：创建 / 更新申请与审核结果出参。
+ * 商户变更流水领域对象（数据载体）：创建 / 更新先落本流水，审核通过后再生效到 t_merchant。
+ * <p>change content（name/contact/phone/email/feeRate/remark）为变更内容快照；
+ * 业务规则（提交校验、审核迁移、生效编排）由领域服务 {@code MerchantService} 承载。</p>
  */
 @Data
-public class MerchantChangeRequestDto implements Serializable {
-
-    private static final long serialVersionUID = 1L;
+public class MerchantChangeLogDo {
 
     /**
-     * 变更流水号，平台生成，全局唯一
+     * 主键（持久化层回填，不对外暴露）
+     */
+    private Long id;
+
+    /**
+     * 变更流水号，平台生成，全局唯一（C 前缀）
      */
     private String requestNo;
 
@@ -23,14 +29,9 @@ public class MerchantChangeRequestDto implements Serializable {
     private Integer merchantNo;
 
     /**
-     * 变更类型：1-创建 2-更新
+     * 变更类型
      */
-    private Integer changeType;
-
-    /**
-     * 变更类型描述
-     */
-    private String changeTypeDesc;
+    private MerchantChangeType changeType;
 
     /**
      * 商户名称（变更内容）
@@ -53,7 +54,7 @@ public class MerchantChangeRequestDto implements Serializable {
     private String email;
 
     /**
-     * 费率，万分比（60 = 0.6%）
+     * 费率，万分比（变更内容）
      */
     private Integer feeRate;
 
@@ -63,14 +64,9 @@ public class MerchantChangeRequestDto implements Serializable {
     private String remark;
 
     /**
-     * 审核状态：0-待审核 1-已通过 2-已拒绝
+     * 审核状态
      */
-    private Integer status;
-
-    /**
-     * 审核状态描述
-     */
-    private String statusDesc;
+    private MerchantChangeStatus status;
 
     /**
      * 审核人
@@ -88,7 +84,7 @@ public class MerchantChangeRequestDto implements Serializable {
     private String auditRemark;
 
     /**
-     * 提交时间
+     * 创建时间（读侧展示字段，写侧由持久层维护）
      */
     private LocalDateTime createdAt;
 }

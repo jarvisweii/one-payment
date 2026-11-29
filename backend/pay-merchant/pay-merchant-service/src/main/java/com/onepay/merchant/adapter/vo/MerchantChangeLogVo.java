@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class MerchantChangeRequestVo {
+public class MerchantChangeLogVo {
 
     @Schema(description = "变更流水号")
     private String requestNo;

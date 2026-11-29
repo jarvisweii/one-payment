@@ -2,8 +2,8 @@ package com.onepay.merchant.infrastructure.converter;
 
 import com.onepay.merchant.domain.enums.MerchantChangeStatus;
 import com.onepay.merchant.domain.enums.MerchantChangeType;
-import com.onepay.merchant.domain.model.MerchantChangeRequestDo;
-import com.onepay.merchant.infrastructure.persistence.entity.MerchantChangeRequestPo;
+import com.onepay.merchant.domain.model.MerchantChangeLogDo;
+import com.onepay.merchant.infrastructure.persistence.entity.MerchantChangeLogPo;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
@@ -14,7 +14,7 @@ import org.mapstruct.MappingTarget;
  * createdAt 仅 Po → Do 注入。类型 / 状态枚举与码互转显式表达。</p>
  */
 @Mapper(componentModel = "spring")
-public interface MerchantChangeRequestPoConverter {
+public interface MerchantChangeLogPoConverter {
 
     /**
      * 领域对象 → 持久化对象（insert 场景）
@@ -25,7 +25,7 @@ public interface MerchantChangeRequestPoConverter {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "deletedAt", ignore = true)
-    MerchantChangeRequestPo toPo(MerchantChangeRequestDo request);
+    MerchantChangeLogPo toPo(MerchantChangeLogDo request);
 
     /**
      * 领域对象 → 已存在持久化对象（审核结果更新场景）：不改主键与审计三列
@@ -36,16 +36,16 @@ public interface MerchantChangeRequestPoConverter {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "deletedAt", ignore = true)
-    void updatePo(MerchantChangeRequestDo request, @MappingTarget MerchantChangeRequestPo po);
+    void updatePo(MerchantChangeLogDo request, @MappingTarget MerchantChangeLogPo po);
 
     /**
      * 持久化对象 → 领域对象：枚举经 fromCode 还原。
      */
-    default MerchantChangeRequestDo toDo(MerchantChangeRequestPo po) {
+    default MerchantChangeLogDo toDo(MerchantChangeLogPo po) {
         if (po == null) {
             return null;
         }
-        MerchantChangeRequestDo request = new MerchantChangeRequestDo();
+        MerchantChangeLogDo request = new MerchantChangeLogDo();
         request.setId(po.getId());
         request.setRequestNo(po.getRequestNo());
         request.setMerchantNo(po.getMerchantNo());

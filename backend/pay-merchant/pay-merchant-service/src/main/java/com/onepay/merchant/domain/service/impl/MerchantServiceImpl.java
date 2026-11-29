@@ -8,10 +8,10 @@ import com.onepay.merchant.domain.enums.MerchantChangeStatus;
 import com.onepay.merchant.domain.enums.MerchantChangeType;
 import com.onepay.merchant.domain.enums.MerchantErrorCode;
 import com.onepay.merchant.domain.enums.MerchantStatus;
-import com.onepay.merchant.domain.model.MerchantChangeRequestDo;
+import com.onepay.merchant.domain.model.MerchantChangeLogDo;
 import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
-import com.onepay.merchant.domain.repository.MerchantChangeRequestRepository;
+import com.onepay.merchant.domain.repository.MerchantChangeLogRepository;
 import com.onepay.merchant.domain.repository.MerchantPageQuery;
 import com.onepay.merchant.domain.repository.MerchantRepository;
 import com.onepay.merchant.domain.service.MerchantService;
@@ -29,7 +29,7 @@ import org.springframework.stereotype.Service;
 /**
  * 商户领域服务实现：承载商户全部业务规则（变更内容校验、商户编号生成、
  * 变更流水审核与生效编排、密钥对生成）与读写编排。
- * <p>写流程：创建 / 更新先落 t_merchant_change_request（待审核），
+ * <p>写流程：创建 / 更新先落 t_merchant_change_log（待审核），
  * 审核通过后再生效到 t_merchant。本类是 domain 层唯一的 Spring 豁免点。</p>
  */
 @Service
@@ -39,12 +39,12 @@ public class MerchantServiceImpl implements MerchantService {
     private static final String DEFAULT_AUDIT_BY = "admin";
 
     private final MerchantRepository merchantRepository;
-    private final MerchantChangeRequestRepository changeRequestRepository;
+    private final MerchantChangeLogRepository changeRequestRepository;
 
     // ==================== 变更流水：提交 ====================
 
     @Override
-    public MerchantChangeRequestDo submitCreate(MerchantChangeRequestDo request) {
+    public MerchantChangeLogDo submitCreate(MerchantChangeLogDo request) {
         validateChangeContent(request);
         request.setRequestNo(OrderNoGenerator.generate(OrderNoGenerator.PREFIX_MERCHANT_CHANGE));
         request.setChangeType(MerchantChangeType.CREATE);
@@ -55,7 +55,7 @@ public class MerchantServiceImpl implements MerchantService {
     }
 
     @Override
-    public MerchantChangeRequestDo submitUpdate(MerchantChangeRequestDo request) {
+    public MerchantChangeLogDo submitUpdate(MerchantChangeLogDo request) {
         validateChangeContent(request);
         requireByMerchantNo(request.getMerchantNo());
         if (changeRequestRepository.existsPendingByMerchantNo(request.getMerchantNo())) {
@@ -72,9 +72,9 @@ public class MerchantServiceImpl implements MerchantService {
     // ==================== 变更流水：审核与生效 ====================
 
     @Override
-    public MerchantChangeRequestDo auditChange(String requestNo, boolean approved,
+    public MerchantChangeLogDo auditChange(String requestNo, boolean approved,
                                                String auditBy, String auditRemark) {
-        MerchantChangeRequestDo request = requireChangeRequest(requestNo);
+        MerchantChangeLogDo request = requireChangeRequest(requestNo);
         if (request.getStatus() != MerchantChangeStatus.PENDING) {
             throw new BusinessException(MerchantErrorCode.MERCHANT_CHANGE_STATUS_ERROR);
         }
@@ -95,7 +95,7 @@ public class MerchantServiceImpl implements MerchantService {
      * 审核通过后生效变更：创建 = 登记商户（生成编号 + 落库 + 密钥对）；
      * 更新 = 将变更内容应用到已存在商户。
      */
-    private void applyChange(MerchantChangeRequestDo request) {
+    private void applyChange(MerchantChangeLogDo request) {
         if (request.getChangeType() == MerchantChangeType.CREATE) {
             MerchantDo merchant = toMerchantDo(request);
             merchant.setMerchantNo(generateMerchantNo());
@@ -121,7 +121,7 @@ public class MerchantServiceImpl implements MerchantService {
     /**
      * 变更内容 → 商户领域对象（创建场景）。
      */
-    private MerchantDo toMerchantDo(MerchantChangeRequestDo request) {
+    private MerchantDo toMerchantDo(MerchantChangeLogDo request) {
         MerchantDo merchant = new MerchantDo();
         merchant.setName(request.getName());
         merchant.setContact(request.getContact());
@@ -135,13 +135,13 @@ public class MerchantServiceImpl implements MerchantService {
     // ==================== 变更流水：查询 ====================
 
     @Override
-    public MerchantChangeRequestDo requireChangeRequest(String requestNo) {
+    public MerchantChangeLogDo requireChangeRequest(String requestNo) {
         return changeRequestRepository.findByRequestNo(requestNo)
                 .orElseThrow(() -> new BusinessException(MerchantErrorCode.MERCHANT_CHANGE_REQUEST_NOT_FOUND));
     }
 
     @Override
-    public PageResult<MerchantChangeRequestDo> changeRequests(int page, int size,
+    public PageResult<MerchantChangeLogDo> changeRequests(int page, int size,
                                                               MerchantChangeStatus status) {
         return changeRequestRepository.page(page, size, status);
     }
@@ -198,7 +198,7 @@ public class MerchantServiceImpl implements MerchantService {
     /**
      * 变更内容校验（创建 / 更新共用）：名称、联系人、电话必填，费率区间。
      */
-    private void validateChangeContent(MerchantChangeRequestDo request) {
+    private void validateChangeContent(MerchantChangeLogDo request) {
         if (request.getName() == null || request.getName().isBlank()) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "商户名称不能为空");
         }
@@ -217,7 +217,7 @@ public class MerchantServiceImpl implements MerchantService {
     /**
      * 可空字段归一化：email / remark 缺省为空串。
      */
-    private void normalizeChangeContent(MerchantChangeRequestDo request) {
+    private void normalizeChangeContent(MerchantChangeLogDo request) {
         request.setEmail(request.getEmail() == null ? "" : request.getEmail());
         request.setRemark(request.getRemark() == null ? "" : request.getRemark());
     }

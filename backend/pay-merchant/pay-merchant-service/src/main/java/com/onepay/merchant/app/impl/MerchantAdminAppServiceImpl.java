@@ -8,7 +8,7 @@ import com.onepay.merchant.app.model.MerchantCreateCmd;
 import com.onepay.merchant.app.model.MerchantPageQuery;
 import com.onepay.merchant.app.model.MerchantUpdateCmd;
 import com.onepay.merchant.domain.enums.MerchantChangeStatus;
-import com.onepay.merchant.domain.model.MerchantChangeRequestDo;
+import com.onepay.merchant.domain.model.MerchantChangeLogDo;
 import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
 import com.onepay.merchant.domain.service.MerchantService;
@@ -38,31 +38,31 @@ public class MerchantAdminAppServiceImpl implements MerchantAdminAppService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MerchantChangeRequestDo create(MerchantCreateCmd cmd) {
+    public MerchantChangeLogDo create(MerchantCreateCmd cmd) {
         return merchantService.submitCreate(cmdConverter.toChangeRequest(cmd));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MerchantChangeRequestDo update(MerchantUpdateCmd cmd) {
+    public MerchantChangeLogDo update(MerchantUpdateCmd cmd) {
         return merchantService.submitUpdate(cmdConverter.toChangeRequest(cmd));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MerchantChangeRequestDo auditChange(MerchantChangeAuditCmd cmd) {
+    public MerchantChangeLogDo auditChange(MerchantChangeAuditCmd cmd) {
         // 无登录体系，审核人暂取 "admin"；接入登录体系后改为当前操作人
         return merchantService.auditChange(cmd.requestNo(), cmd.approved(), "admin", cmd.auditRemark());
     }
 
     @Override
-    public PageResult<MerchantChangeRequestDo> changeRequests(int page, int size,
+    public PageResult<MerchantChangeLogDo> changeRequests(int page, int size,
                                                               MerchantChangeStatus status) {
         return merchantService.changeRequests(page, size, status);
     }
 
     @Override
-    public MerchantChangeRequestDo changeRequestDetail(String requestNo) {
+    public MerchantChangeLogDo changeRequestDetail(String requestNo) {
         return merchantService.requireChangeRequest(requestNo);
     }
 

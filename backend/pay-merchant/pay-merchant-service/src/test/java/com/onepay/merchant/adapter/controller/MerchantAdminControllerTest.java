@@ -17,7 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.onepay.common.exception.GlobalExceptionHandler;
 import com.onepay.common.page.PageResult;
-import com.onepay.merchant.adapter.converter.MerchantChangeRequestVoConverterImpl;
+import com.onepay.merchant.adapter.converter.MerchantChangeLogVoConverterImpl;
 import com.onepay.merchant.adapter.converter.MerchantDtoConverterImpl;
 import com.onepay.merchant.adapter.converter.MerchantVoConverterImpl;
 import com.onepay.merchant.app.MerchantAdminAppService;
@@ -28,7 +28,7 @@ import com.onepay.merchant.app.model.MerchantUpdateCmd;
 import com.onepay.merchant.domain.enums.MerchantChangeStatus;
 import com.onepay.merchant.domain.enums.MerchantChangeType;
 import com.onepay.merchant.domain.enums.MerchantStatus;
-import com.onepay.merchant.domain.model.MerchantChangeRequestDo;
+import com.onepay.merchant.domain.model.MerchantChangeLogDo;
 import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
 import java.time.LocalDateTime;
@@ -55,7 +55,7 @@ class MerchantAdminControllerTest {
         merchantAdminAppService = mock(MerchantAdminAppService.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new MerchantAdminController(merchantAdminAppService,
                 new MerchantDtoConverterImpl(), new MerchantVoConverterImpl(),
-                new MerchantChangeRequestVoConverterImpl()))
+                new MerchantChangeLogVoConverterImpl()))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -76,9 +76,9 @@ class MerchantAdminControllerTest {
         return merchant;
     }
 
-    private MerchantChangeRequestDo changeRequest(String requestNo, Integer merchantNo,
+    private MerchantChangeLogDo changeRequest(String requestNo, Integer merchantNo,
                                                   MerchantChangeType type, MerchantChangeStatus status) {
-        MerchantChangeRequestDo request = new MerchantChangeRequestDo();
+        MerchantChangeLogDo request = new MerchantChangeLogDo();
         request.setRequestNo(requestNo);
         request.setMerchantNo(merchantNo);
         request.setChangeType(type);

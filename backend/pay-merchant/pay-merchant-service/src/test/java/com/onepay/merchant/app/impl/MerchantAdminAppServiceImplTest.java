@@ -18,7 +18,7 @@ import com.onepay.merchant.app.model.MerchantUpdateCmd;
 import com.onepay.merchant.domain.enums.MerchantChangeStatus;
 import com.onepay.merchant.domain.enums.MerchantChangeType;
 import com.onepay.merchant.domain.enums.MerchantStatus;
-import com.onepay.merchant.domain.model.MerchantChangeRequestDo;
+import com.onepay.merchant.domain.model.MerchantChangeLogDo;
 import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
 import com.onepay.merchant.domain.service.MerchantService;
@@ -58,8 +58,8 @@ class MerchantAdminAppServiceImplTest {
         return merchant;
     }
 
-    private MerchantChangeRequestDo pendingRequest(String requestNo) {
-        MerchantChangeRequestDo request = new MerchantChangeRequestDo();
+    private MerchantChangeLogDo pendingRequest(String requestNo) {
+        MerchantChangeLogDo request = new MerchantChangeLogDo();
         request.setRequestNo(requestNo);
         request.setName("测试商户");
         request.setStatus(MerchantChangeStatus.PENDING);
@@ -70,9 +70,9 @@ class MerchantAdminAppServiceImplTest {
 
     @Test
     void createShouldConvertCmdToChangeRequestAndSubmit() {
-        when(merchantService.submitCreate(any(MerchantChangeRequestDo.class)))
+        when(merchantService.submitCreate(any(MerchantChangeLogDo.class)))
                 .thenAnswer(inv -> {
-                    MerchantChangeRequestDo request = inv.getArgument(0);
+                    MerchantChangeLogDo request = inv.getArgument(0);
                     request.setRequestNo("C20260101000000123456");
                     return request;
                 });
@@ -80,10 +80,10 @@ class MerchantAdminAppServiceImplTest {
         var result = service.create(new MerchantCreateCmd(
                 "测试商户", "张三", "13800000000", "a@b.com", 60, ""));
 
-        ArgumentCaptor<MerchantChangeRequestDo> captor =
-                ArgumentCaptor.forClass(MerchantChangeRequestDo.class);
+        ArgumentCaptor<MerchantChangeLogDo> captor =
+                ArgumentCaptor.forClass(MerchantChangeLogDo.class);
         verify(merchantService).submitCreate(captor.capture());
-        MerchantChangeRequestDo draft = captor.getValue();
+        MerchantChangeLogDo draft = captor.getValue();
         assertThat(draft.getName()).isEqualTo("测试商户");
         assertThat(draft.getChangeType()).isEqualTo(MerchantChangeType.CREATE);
         assertThat(draft.getStatus()).isNull(); // 状态由领域服务赋值
@@ -92,9 +92,9 @@ class MerchantAdminAppServiceImplTest {
 
     @Test
     void updateShouldConvertCmdToChangeRequestWithMerchantNoAndSubmit() {
-        when(merchantService.submitUpdate(any(MerchantChangeRequestDo.class)))
+        when(merchantService.submitUpdate(any(MerchantChangeLogDo.class)))
                 .thenAnswer(inv -> {
-                    MerchantChangeRequestDo request = inv.getArgument(0);
+                    MerchantChangeLogDo request = inv.getArgument(0);
                     request.setRequestNo("C20260101000000123457");
                     return request;
                 });
@@ -102,10 +102,10 @@ class MerchantAdminAppServiceImplTest {
         service.update(new MerchantUpdateCmd(202610251, "新名称", "李四",
                 "13900000000", "new@b.com", 100, "改"));
 
-        ArgumentCaptor<MerchantChangeRequestDo> captor =
-                ArgumentCaptor.forClass(MerchantChangeRequestDo.class);
+        ArgumentCaptor<MerchantChangeLogDo> captor =
+                ArgumentCaptor.forClass(MerchantChangeLogDo.class);
         verify(merchantService).submitUpdate(captor.capture());
-        MerchantChangeRequestDo draft = captor.getValue();
+        MerchantChangeLogDo draft = captor.getValue();
         assertThat(draft.getMerchantNo()).isEqualTo(202610251);
         assertThat(draft.getName()).isEqualTo("新名称");
         assertThat(draft.getChangeType()).isEqualTo(MerchantChangeType.UPDATE);
@@ -113,7 +113,7 @@ class MerchantAdminAppServiceImplTest {
 
     @Test
     void createShouldPropagateParamErrorFromDomainService() {
-        when(merchantService.submitCreate(any(MerchantChangeRequestDo.class)))
+        when(merchantService.submitCreate(any(MerchantChangeLogDo.class)))
                 .thenThrow(new BusinessException(CommonErrorCode.PARAM_ERROR, "商户名称不能为空"));
 
         assertThatThrownBy(() -> service.create(new MerchantCreateCmd(

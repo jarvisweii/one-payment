@@ -16,10 +16,10 @@ import com.onepay.merchant.domain.enums.MerchantChangeStatus;
 import com.onepay.merchant.domain.enums.MerchantChangeType;
 import com.onepay.merchant.domain.enums.MerchantErrorCode;
 import com.onepay.merchant.domain.enums.MerchantStatus;
-import com.onepay.merchant.domain.model.MerchantChangeRequestDo;
+import com.onepay.merchant.domain.model.MerchantChangeLogDo;
 import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
-import com.onepay.merchant.domain.repository.MerchantChangeRequestRepository;
+import com.onepay.merchant.domain.repository.MerchantChangeLogRepository;
 import com.onepay.merchant.domain.repository.MerchantRepository;
 import java.util.List;
 import java.util.Optional;
@@ -41,13 +41,13 @@ class MerchantServiceImplTest {
     private MerchantRepository merchantRepository;
 
     @Mock
-    private MerchantChangeRequestRepository changeRequestRepository;
+    private MerchantChangeLogRepository changeRequestRepository;
 
     @InjectMocks
     private MerchantServiceImpl service;
 
-    private MerchantChangeRequestDo draftRequest() {
-        MerchantChangeRequestDo request = new MerchantChangeRequestDo();
+    private MerchantChangeLogDo draftRequest() {
+        MerchantChangeLogDo request = new MerchantChangeLogDo();
         request.setName("测试商户");
         request.setContact("张三");
         request.setPhone("13800000000");
@@ -57,9 +57,9 @@ class MerchantServiceImplTest {
         return request;
     }
 
-    private MerchantChangeRequestDo pendingRequest(String requestNo, Integer merchantNo,
+    private MerchantChangeLogDo pendingRequest(String requestNo, Integer merchantNo,
                                                    MerchantChangeType type) {
-        MerchantChangeRequestDo request = draftRequest();
+        MerchantChangeLogDo request = draftRequest();
         request.setRequestNo(requestNo);
         request.setMerchantNo(merchantNo);
         request.setChangeType(type);
@@ -84,7 +84,7 @@ class MerchantServiceImplTest {
 
     @Test
     void submitCreateShouldGenerateRequestNoAndSavePending() {
-        MerchantChangeRequestDo request = service.submitCreate(draftRequest());
+        MerchantChangeLogDo request = service.submitCreate(draftRequest());
 
         assertThat(request.getRequestNo()).startsWith("C").hasSize(21);
         assertThat(request.getChangeType()).isEqualTo(MerchantChangeType.CREATE);
@@ -94,7 +94,7 @@ class MerchantServiceImplTest {
 
     @Test
     void submitCreateShouldNormalizeOptionalFields() {
-        MerchantChangeRequestDo request = draftRequest();
+        MerchantChangeLogDo request = draftRequest();
         request.setEmail(null);
         request.setRemark(null);
 
@@ -106,14 +106,14 @@ class MerchantServiceImplTest {
 
     @Test
     void submitCreateShouldRejectInvalidContent() {
-        MerchantChangeRequestDo blankName = draftRequest();
+        MerchantChangeLogDo blankName = draftRequest();
         blankName.setName(" ");
         assertThatThrownBy(() -> service.submitCreate(blankName))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(CommonErrorCode.PARAM_ERROR);
 
-        MerchantChangeRequestDo badFee = draftRequest();
+        MerchantChangeLogDo badFee = draftRequest();
         badFee.setFeeRate(10001);
         assertThatThrownBy(() -> service.submitCreate(badFee))
                 .isInstanceOf(BusinessException.class);
@@ -126,7 +126,7 @@ class MerchantServiceImplTest {
     @Test
     void submitUpdateShouldRejectWhenMerchantMissing() {
         when(merchantRepository.findByMerchantNo(999999999)).thenReturn(Optional.empty());
-        MerchantChangeRequestDo request = draftRequest();
+        MerchantChangeLogDo request = draftRequest();
         request.setMerchantNo(999999999);
 
         assertThatThrownBy(() -> service.submitUpdate(request))
@@ -140,7 +140,7 @@ class MerchantServiceImplTest {
     void submitUpdateShouldReject2006WhenPendingExists() {
         when(merchantRepository.findByMerchantNo(202610251)).thenReturn(Optional.of(stored(202610251, 1)));
         when(changeRequestRepository.existsPendingByMerchantNo(202610251)).thenReturn(true);
-        MerchantChangeRequestDo request = draftRequest();
+        MerchantChangeLogDo request = draftRequest();
         request.setMerchantNo(202610251);
 
         assertThatThrownBy(() -> service.submitUpdate(request))
@@ -154,7 +154,7 @@ class MerchantServiceImplTest {
     void submitUpdateShouldSavePendingUpdateRequest() {
         when(merchantRepository.findByMerchantNo(202610251)).thenReturn(Optional.of(stored(202610251, 1)));
         when(changeRequestRepository.existsPendingByMerchantNo(202610251)).thenReturn(false);
-        MerchantChangeRequestDo request = draftRequest();
+        MerchantChangeLogDo request = draftRequest();
         request.setMerchantNo(202610251);
 
         service.submitUpdate(request);
@@ -173,7 +173,7 @@ class MerchantServiceImplTest {
                 .thenReturn(Optional.of(pendingRequest("C20260101000000123456", null, MerchantChangeType.CREATE)));
         when(merchantRepository.findByMerchantNo(anyInt())).thenReturn(Optional.empty());
 
-        MerchantChangeRequestDo result = service.auditChange("C20260101000000123456", true, "admin", null);
+        MerchantChangeLogDo result = service.auditChange("C20260101000000123456", true, "admin", null);
 
         assertThat(result.getStatus()).isEqualTo(MerchantChangeStatus.APPROVED);
         assertThat(result.getMerchantNo()).isPositive();
@@ -194,7 +194,7 @@ class MerchantServiceImplTest {
                         MerchantChangeType.UPDATE)));
         when(merchantRepository.findByMerchantNo(202610251)).thenReturn(Optional.of(stored(202610251, 1)));
 
-        MerchantChangeRequestDo result = service.auditChange("C20260101000000123457", true, "admin", null);
+        MerchantChangeLogDo result = service.auditChange("C20260101000000123457", true, "admin", null);
 
         assertThat(result.getStatus()).isEqualTo(MerchantChangeStatus.APPROVED);
         ArgumentCaptor<MerchantDo> captor = ArgumentCaptor.forClass(MerchantDo.class);
@@ -210,7 +210,7 @@ class MerchantServiceImplTest {
                 .thenReturn(Optional.of(pendingRequest("C20260101000000123458", 202610251,
                         MerchantChangeType.UPDATE)));
 
-        MerchantChangeRequestDo result = service.auditChange("C20260101000000123458", false, "admin",
+        MerchantChangeLogDo result = service.auditChange("C20260101000000123458", false, "admin",
                 "资料不全");
 
         assertThat(result.getStatus()).isEqualTo(MerchantChangeStatus.REJECTED);
@@ -222,7 +222,7 @@ class MerchantServiceImplTest {
 
     @Test
     void auditChangeShouldFail2005WhenAlreadyAudited() {
-        MerchantChangeRequestDo audited = pendingRequest("C20260101000000123459", 202610251,
+        MerchantChangeLogDo audited = pendingRequest("C20260101000000123459", 202610251,
                 MerchantChangeType.CREATE);
         audited.setStatus(MerchantChangeStatus.APPROVED);
         when(changeRequestRepository.findByRequestNo("C20260101000000123459")).thenReturn(Optional.of(audited));

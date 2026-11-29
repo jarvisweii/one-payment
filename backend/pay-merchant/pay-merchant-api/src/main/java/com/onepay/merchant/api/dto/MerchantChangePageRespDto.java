@@ -30,5 +30,5 @@ public class MerchantChangePageRespDto implements Serializable {
     /**
      * 当前页变更流水列表
      */
-    private List<MerchantChangeRequestDto> records;
+    private List<MerchantChangeLogDto> records;
 }

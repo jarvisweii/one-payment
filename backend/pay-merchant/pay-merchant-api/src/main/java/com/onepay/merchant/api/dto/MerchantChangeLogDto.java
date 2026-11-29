@@ -1,24 +1,16 @@
-package com.onepay.merchant.infrastructure.persistence.entity;
+package com.onepay.merchant.api.dto;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableLogic;
-import com.baomidou.mybatisplus.annotation.TableName;
+import java.io.Serializable;
 import java.time.LocalDateTime;
 import lombok.Data;
 
 /**
- * 商户变更流水实体，映射 t_merchant_change_request。
+ * 商户变更流水契约：创建 / 更新申请与审核结果出参。
  */
 @Data
-@TableName("t_merchant_change_request")
-public class MerchantChangeRequestPo {
+public class MerchantChangeLogDto implements Serializable {
 
-    /**
-     * 主键ID
-     */
-    @TableId(type = IdType.AUTO)
-    private Long id;
+    private static final long serialVersionUID = 1L;
 
     /**
      * 变更流水号，平台生成，全局唯一
@@ -36,32 +28,37 @@ public class MerchantChangeRequestPo {
     private Integer changeType;
 
     /**
-     * 商户名称（变更内容快照）
+     * 变更类型描述
+     */
+    private String changeTypeDesc;
+
+    /**
+     * 商户名称（变更内容）
      */
     private String name;
 
     /**
-     * 联系人（变更内容快照）
+     * 联系人（变更内容）
      */
     private String contact;
 
     /**
-     * 联系电话（变更内容快照）
+     * 联系电话（变更内容）
      */
     private String phone;
 
     /**
-     * 联系邮箱（变更内容快照）
+     * 联系邮箱（变更内容）
      */
     private String email;
 
     /**
-     * 费率，万分比（变更内容快照）
+     * 费率，万分比（60 = 0.6%）
      */
     private Integer feeRate;
 
     /**
-     * 备注（变更内容快照）
+     * 备注（变更内容）
      */
     private String remark;
 
@@ -69,6 +66,11 @@ public class MerchantChangeRequestPo {
      * 审核状态：0-待审核 1-已通过 2-已拒绝
      */
     private Integer status;
+
+    /**
+     * 审核状态描述
+     */
+    private String statusDesc;
 
     /**
      * 审核人
@@ -86,18 +88,7 @@ public class MerchantChangeRequestPo {
     private String auditRemark;
 
     /**
-     * 创建时间
+     * 提交时间
      */
     private LocalDateTime createdAt;
-
-    /**
-     * 更新时间
-     */
-    private LocalDateTime updatedAt;
-
-    /**
-     * 删除时间，NULL 表示未删除
-     */
-    @TableLogic(value = "null", delval = "NOW()")
-    private LocalDateTime deletedAt;
 }

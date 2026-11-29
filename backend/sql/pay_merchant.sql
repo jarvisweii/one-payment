@@ -31,7 +31,7 @@ CREATE TABLE `t_merchant` (
 -- merchant_no 在「创建」类型下为 NULL（审核通过时才生成商户编号），「更新」类型下为目标商户。
 -- change content 为变更内容快照（创建 = 初始资料，更新 = 待更新字段）。
 
-CREATE TABLE `t_merchant_change_request` (
+CREATE TABLE `t_merchant_change_log` (
   `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   `request_no` VARCHAR(50) NOT NULL DEFAULT '' COMMENT '变更流水号，平台生成，全局唯一',
   `merchant_no` INT NULL DEFAULT NULL COMMENT '商户编号：更新时为目标商户；创建时为空（审核通过时生成）',

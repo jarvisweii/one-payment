@@ -2,7 +2,7 @@ package com.onepay.merchant.domain.service;
 
 import com.onepay.common.page.PageResult;
 import com.onepay.merchant.domain.enums.MerchantChangeStatus;
-import com.onepay.merchant.domain.model.MerchantChangeRequestDo;
+import com.onepay.merchant.domain.model.MerchantChangeLogDo;
 import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
 import com.onepay.merchant.domain.repository.MerchantPageQuery;
@@ -18,28 +18,28 @@ public interface MerchantService {
     /**
      * 提交创建申请：校验变更内容 → 生成流水号 → 落待审核流水（merchantNo 为空，审核通过时生成）。
      */
-    MerchantChangeRequestDo submitCreate(MerchantChangeRequestDo request);
+    MerchantChangeLogDo submitCreate(MerchantChangeLogDo request);
 
     /**
      * 提交更新申请：校验变更内容与商户存在性 → 禁止重复待审核 → 落待审核流水。
      */
-    MerchantChangeRequestDo submitUpdate(MerchantChangeRequestDo request);
+    MerchantChangeLogDo submitUpdate(MerchantChangeLogDo request);
 
     /**
      * 审核变更流水：待审核校验（2005）→ 通过则生效（创建 = 登记商户并生成编号；更新 = 更新商户资料）
      * → 拒绝则仅落审核结果。密钥对在「创建通过」时同事务生成。
      */
-    MerchantChangeRequestDo auditChange(String requestNo, boolean approved, String auditBy, String auditRemark);
+    MerchantChangeLogDo auditChange(String requestNo, boolean approved, String auditBy, String auditRemark);
 
     /**
      * 按流水号加载变更流水（不存在抛 2004）。
      */
-    MerchantChangeRequestDo requireChangeRequest(String requestNo);
+    MerchantChangeLogDo requireChangeRequest(String requestNo);
 
     /**
      * 分页查询变更流水（status 可空）。
      */
-    PageResult<MerchantChangeRequestDo> changeRequests(int page, int size, MerchantChangeStatus status);
+    PageResult<MerchantChangeLogDo> changeRequests(int page, int size, MerchantChangeStatus status);
 
     /**
      * 启用 / 禁用切换（不走审核流，直接生效）。

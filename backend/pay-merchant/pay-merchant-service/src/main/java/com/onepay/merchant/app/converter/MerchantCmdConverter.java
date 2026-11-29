@@ -5,7 +5,7 @@ import com.onepay.merchant.app.model.MerchantCreateCmd;
 import com.onepay.merchant.app.model.MerchantUpdateCmd;
 import com.onepay.merchant.domain.enums.MerchantChangeType;
 import com.onepay.merchant.domain.enums.MerchantStatus;
-import com.onepay.merchant.domain.model.MerchantChangeRequestDo;
+import com.onepay.merchant.domain.model.MerchantChangeLogDo;
 import com.onepay.merchant.domain.model.MerchantDo;
 import org.mapstruct.Mapper;
 
@@ -19,8 +19,8 @@ public interface MerchantCmdConverter {
     /**
      * 新增命令 → 创建变更流水（requestNo / status / changeType 由领域服务赋值）
      */
-    default MerchantChangeRequestDo toChangeRequest(MerchantCreateCmd cmd) {
-        MerchantChangeRequestDo request = baseChangeRequest(cmd.name(), cmd.contact(), cmd.phone(),
+    default MerchantChangeLogDo toChangeRequest(MerchantCreateCmd cmd) {
+        MerchantChangeLogDo request = baseChangeRequest(cmd.name(), cmd.contact(), cmd.phone(),
                 cmd.email(), cmd.feeRate(), cmd.remark());
         request.setChangeType(MerchantChangeType.CREATE);
         return request;
@@ -29,8 +29,8 @@ public interface MerchantCmdConverter {
     /**
      * 编辑命令 → 更新变更流水（merchantNo 定位目标商户，状态由领域服务赋值）
      */
-    default MerchantChangeRequestDo toChangeRequest(MerchantUpdateCmd cmd) {
-        MerchantChangeRequestDo request = baseChangeRequest(cmd.name(), cmd.contact(), cmd.phone(),
+    default MerchantChangeLogDo toChangeRequest(MerchantUpdateCmd cmd) {
+        MerchantChangeLogDo request = baseChangeRequest(cmd.name(), cmd.contact(), cmd.phone(),
                 cmd.email(), cmd.feeRate(), cmd.remark());
         request.setMerchantNo(cmd.merchantNo());
         request.setChangeType(MerchantChangeType.UPDATE);
@@ -53,9 +53,9 @@ public interface MerchantCmdConverter {
         return merchant;
     }
 
-    private MerchantChangeRequestDo baseChangeRequest(String name, String contact, String phone,
+    private MerchantChangeLogDo baseChangeRequest(String name, String contact, String phone,
                                                       String email, Integer feeRate, String remark) {
-        MerchantChangeRequestDo request = new MerchantChangeRequestDo();
+        MerchantChangeLogDo request = new MerchantChangeLogDo();
         request.setName(name);
         request.setContact(contact);
         request.setPhone(phone);
