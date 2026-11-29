@@ -53,9 +53,17 @@ class AdminUserControllerTest {
     }
 
     private AdminUserDo user(String username, int status) {
-        return AdminUserDo.restore(1L, username, "张三", AdminRole.OPERATOR, "a@b.com", "13800000000",
-                "$2a$10hash", AdminUserStatus.fromCode(status), null,
-                LocalDateTime.of(2026, 10, 25, 0, 0), null);
+        AdminUserDo user = new AdminUserDo();
+        user.setId(1L);
+        user.setUsername(username);
+        user.setName("张三");
+        user.setRole(AdminRole.OPERATOR);
+        user.setEmail("a@b.com");
+        user.setPhone("13800000000");
+        user.setPasswordHash("$2a$10hash");
+        user.setStatus(AdminUserStatus.fromCode(status));
+        user.setCreatedAt(LocalDateTime.of(2026, 10, 25, 0, 0));
+        return user;
     }
 
     // ==================== 分页 ====================

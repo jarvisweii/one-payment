@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.onepay.order.adapter.vo.OrderQueryVo;
 import com.onepay.order.domain.enums.OrderStatus;
 import com.onepay.order.domain.model.OrderDo;
+import com.onepay.order.support.OrderDoFixture;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +18,7 @@ class OrderVoConverterTest {
     private final OrderVoConverter converter = new OrderVoConverterImpl();
 
     private OrderDo order() {
-        return OrderDo.restore(1L, "P20260101000000123456", 202610251, "OUT-1", 1, 2,
+        return OrderDoFixture.restore(1L, "P20260101000000123456", 202610251, "OUT-1", 1, 2,
                 OrderStatus.fromCode(2), 100L, 30L, "CNY", "测试商品",
                 "https://notify.example.com", "CH-1", "", "",
                 LocalDateTime.of(2026, 1, 3, 0, 0),
@@ -53,7 +54,7 @@ class OrderVoConverterTest {
 
     @Test
     void toQueryDTOShouldMapNullStatusToNullDesc() {
-        OrderDo order = OrderDo.restore(1L, "P20260101000000123456", 202610251, "OUT-1", 1, 2,
+        OrderDo order = OrderDoFixture.restore(1L, "P20260101000000123456", 202610251, "OUT-1", 1, 2,
                 null, 100L, 30L, "CNY", "测试商品",
                 "https://notify.example.com", "CH-1", "", "",
                 LocalDateTime.of(2026, 1, 3, 0, 0),

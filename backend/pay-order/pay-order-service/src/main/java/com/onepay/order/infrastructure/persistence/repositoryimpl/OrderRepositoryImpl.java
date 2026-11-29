@@ -31,23 +31,23 @@ public class OrderRepositoryImpl implements OrderRepository {
 
     @Override
     public void save(OrderDo order) {
-        OrderPo entity = entityConverter.toEntity(order);
+        OrderPo entity = entityConverter.toPo(order);
         orderMapper.insert(entity);
-        order.assignId(entity.getId());
+        order.setId(entity.getId());
     }
 
     @Override
     public void save(List<OrderDo> orders) {
         orders.forEach(order -> {
-            OrderPo entity = entityConverter.toEntity(order);
+            OrderPo entity = entityConverter.toPo(order);
             orderMapper.insert(entity);
-            order.assignId(entity.getId());
+            order.setId(entity.getId());
         });
     }
 
     @Override
     public void update(OrderDo order) {
-        OrderPo entity = entityConverter.toEntity(order);
+        OrderPo entity = entityConverter.toPo(order);
         orderMapper.updateById(entity);
     }
 
@@ -56,7 +56,7 @@ public class OrderRepositoryImpl implements OrderRepository {
         return Optional.ofNullable(orderMapper.selectOne(
                         new LambdaQueryWrapper<OrderPo>()
                                 .eq(OrderPo::getOrderNo, orderNo)))
-                .map(entityConverter::fromEntity);
+                .map(entityConverter::toDo);
     }
 
     @Override
@@ -65,7 +65,7 @@ public class OrderRepositoryImpl implements OrderRepository {
                         new LambdaQueryWrapper<OrderPo>()
                                 .eq(OrderPo::getMerchantNo, merchantNo)
                                 .eq(OrderPo::getOutTradeNo, outTradeNo)))
-                .map(entityConverter::fromEntity);
+                .map(entityConverter::toDo);
     }
 
     @Override
@@ -105,6 +105,6 @@ public class OrderRepositoryImpl implements OrderRepository {
                 .orderByDesc(OrderPo::getCreatedAt);
         Page<OrderPo> result = orderMapper.selectPage(new Page<>(page, size), wrapper);
         return PageResult.of(result.getTotal(),
-                result.getRecords().stream().map(entityConverter::fromEntity).toList());
+                result.getRecords().stream().map(entityConverter::toDo).toList());
     }
 }

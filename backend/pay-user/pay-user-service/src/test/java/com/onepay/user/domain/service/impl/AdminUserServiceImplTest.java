@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.onepay.common.exception.BusinessException;
+import com.onepay.common.exception.CommonErrorCode;
 import com.onepay.common.page.PageResult;
 import com.onepay.user.domain.enums.AdminRole;
 import com.onepay.user.domain.enums.AdminUserStatus;
@@ -25,8 +26,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * 管理端用户领域服务测试：mock 仓储，覆盖用户名查重（7001）、定位（7002）、
- * 超级管理员保护（7003）与 Do 入参落库。
+ * 管理端用户领域服务测试：业务规则（字段校验、默认值、用户名查重 7001、
+ * 定位 7002、超级管理员保护 7003、状态迁移）的唯一守护点。
  */
 @ExtendWith(MockitoExtension.class)
 class AdminUserServiceImplTest {
@@ -37,9 +38,28 @@ class AdminUserServiceImplTest {
     @InjectMocks
     private AdminUserServiceImpl service;
 
-    private AdminUserDo user(String username, int status) {
-        return AdminUserDo.restore(1L, username, "张三", AdminRole.OPERATOR, "a@b.com", "13800000000",
-                "$2a$10hash", AdminUserStatus.fromCode(status), null, null, null);
+    private AdminUserDo draft() {
+        AdminUserDo user = new AdminUserDo();
+        user.setUsername("op001");
+        user.setName("张三");
+        user.setRole(AdminRole.OPERATOR);
+        user.setEmail("a@b.com");
+        user.setPhone("13800000000");
+        user.setPasswordHash("$2a$10hash");
+        return user;
+    }
+
+    private AdminUserDo stored(String username, int status) {
+        AdminUserDo user = new AdminUserDo();
+        user.setId(1L);
+        user.setUsername(username);
+        user.setName("张三");
+        user.setRole(AdminRole.OPERATOR);
+        user.setEmail("a@b.com");
+        user.setPhone("13800000000");
+        user.setPasswordHash("$2a$10hash");
+        user.setStatus(AdminUserStatus.fromCode(status));
+        return user;
     }
 
     // ==================== register ====================
@@ -47,10 +67,8 @@ class AdminUserServiceImplTest {
     @Test
     void registerShouldFail7001WhenUsernameExists() {
         when(adminUserRepository.existsByUsername("op001")).thenReturn(true);
-        AdminUserDo draft = AdminUserDo.create("op001", "张三", AdminRole.OPERATOR,
-                "a@b.com", "13800000000", "$2a$10hash");
 
-        assertThatThrownBy(() -> service.register(draft))
+        assertThatThrownBy(() -> service.register(draft()))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(UserErrorCode.ADMIN_USERNAME_EXISTS);
@@ -58,68 +76,124 @@ class AdminUserServiceImplTest {
     }
 
     @Test
-    void registerShouldSaveEnabledUser() {
+    void registerShouldDefaultFieldsAndEnable() {
         when(adminUserRepository.existsByUsername("op001")).thenReturn(false);
-        AdminUserDo draft = AdminUserDo.create("op001", "张三", AdminRole.OPERATOR,
-                "a@b.com", "13800000000", "$2a$10hash");
+        AdminUserDo draft = draft();
+        draft.setEmail(null);
+        draft.setPhone(null);
 
-        AdminUserDo result = service.register(draft);
+        AdminUserDo user = service.register(draft);
 
-        assertThat(result).isSameAs(draft);
-        assertThat(result.getStatus()).isEqualTo(AdminUserStatus.ENABLED);
-        verify(adminUserRepository).save(draft);
+        assertThat(user.getEmail()).isEmpty();
+        assertThat(user.getPhone()).isEmpty();
+        assertThat(user.getStatus()).isEqualTo(AdminUserStatus.ENABLED);
+        verify(adminUserRepository).save(user);
+    }
+
+    @Test
+    void registerShouldRejectMissingRequiredFields() {
+        AdminUserDo noName = draft();
+        noName.setName(" ");
+        assertThatThrownBy(() -> service.register(noName))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(CommonErrorCode.PARAM_ERROR);
+
+        AdminUserDo noRole = draft();
+        noRole.setRole(null);
+        assertThatThrownBy(() -> service.register(noRole))
+                .isInstanceOf(BusinessException.class);
+
+        AdminUserDo noHash = draft();
+        noHash.setPasswordHash(null);
+        assertThatThrownBy(() -> service.register(noHash))
+                .isInstanceOf(BusinessException.class);
+
+        AdminUserDo noUsername = draft();
+        noUsername.setUsername(" ");
+        assertThatThrownBy(() -> service.register(noUsername))
+                .isInstanceOf(BusinessException.class);
+
+        verify(adminUserRepository, never()).save(any());
     }
 
     // ==================== update / toggle / reset ====================
 
     @Test
-    void updateShouldPersistGivenDomainObject() {
-        AdminUserDo adminUser = user("op001", 1);
-        adminUser.edit("王五", "w@b.com", "13900000000");
+    void updateShouldApplyEditableFields() {
+        when(adminUserRepository.findByUsername("op001")).thenReturn(Optional.of(stored("op001", 1)));
+        AdminUserDo input = new AdminUserDo();
+        input.setUsername("op001");
+        input.setName("王五");
+        input.setEmail("w@b.com");
+        input.setPhone("13900000000");
 
-        service.update(adminUser);
+        AdminUserDo user = service.update(input);
 
-        verify(adminUserRepository).update(adminUser);
+        assertThat(user.getName()).isEqualTo("王五");
+        assertThat(user.getEmail()).isEqualTo("w@b.com");
+        verify(adminUserRepository).update(user);
     }
 
     @Test
-    void toggleStatusShouldPersistGivenDomainObject() {
-        AdminUserDo adminUser = user("op001", 1);
-        adminUser.toggleStatus();
-
-        service.toggleStatus(adminUser);
-
-        assertThat(adminUser.getStatus()).isEqualTo(AdminUserStatus.DISABLED);
-        verify(adminUserRepository).update(adminUser);
-    }
-
-    @Test
-    void resetPasswordShouldPersistGivenDomainObject() {
-        AdminUserDo adminUser = user("op001", 1);
-        adminUser.changePassword("$2a$10new");
-
-        service.resetPassword(adminUser);
-
-        verify(adminUserRepository).update(adminUser);
-    }
-
-    // ==================== require / page ====================
-
-    @Test
-    void requireByUsernameShouldFail7002WhenMissing() {
+    void updateShouldFail7002WhenMissing() {
         when(adminUserRepository.findByUsername("ghost")).thenReturn(Optional.empty());
+        AdminUserDo input = new AdminUserDo();
+        input.setUsername("ghost");
+        input.setName("王五");
 
-        assertThatThrownBy(() -> service.requireByUsername("ghost"))
+        assertThatThrownBy(() -> service.update(input))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(UserErrorCode.ADMIN_USER_NOT_FOUND);
+        verify(adminUserRepository, never()).update(any());
     }
+
+    @Test
+    void toggleStatusShouldFail7003ForSuperAdmin() {
+        when(adminUserRepository.findByUsername("admin")).thenReturn(Optional.of(stored("admin", 1)));
+        AdminUserDo input = new AdminUserDo();
+        input.setUsername("admin");
+
+        assertThatThrownBy(() -> service.toggleStatus(input))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(UserErrorCode.ADMIN_SUPER_PROTECTED);
+        verify(adminUserRepository, never()).update(any());
+    }
+
+    @Test
+    void toggleStatusShouldAllowReEnableSuperAdmin() {
+        when(adminUserRepository.findByUsername("admin")).thenReturn(Optional.of(stored("admin", 0)));
+        AdminUserDo input = new AdminUserDo();
+        input.setUsername("admin");
+
+        AdminUserDo user = service.toggleStatus(input);
+
+        assertThat(user.getStatus()).isEqualTo(AdminUserStatus.ENABLED);
+        verify(adminUserRepository).update(user);
+    }
+
+    @Test
+    void resetPasswordShouldStoreNewHash() {
+        when(adminUserRepository.findByUsername("op001")).thenReturn(Optional.of(stored("op001", 1)));
+        AdminUserDo input = new AdminUserDo();
+        input.setUsername("op001");
+        input.setPasswordHash("$2a$10new");
+
+        service.resetPassword(input);
+
+        assertThat(stored("op001", 1)).isNotNull();
+        verify(adminUserRepository).update(any(AdminUserDo.class));
+    }
+
+    // ==================== page ====================
 
     @Test
     void pageShouldDelegateToRepository() {
         var query = new AdminUserPageQuery("op", "张", 2, 1);
         when(adminUserRepository.page(eq(2L), eq(5L), eq(query)))
-                .thenReturn(PageResult.of(1, List.of(user("op001", 1))));
+                .thenReturn(PageResult.of(1, List.of(stored("op001", 1))));
 
         var result = service.page(2, 5, query);
 

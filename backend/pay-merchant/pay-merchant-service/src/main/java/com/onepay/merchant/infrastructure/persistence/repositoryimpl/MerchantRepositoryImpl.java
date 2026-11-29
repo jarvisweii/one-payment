@@ -33,9 +33,9 @@ public class MerchantRepositoryImpl implements MerchantRepository {
 
     @Override
     public void save(MerchantDo merchant) {
-        MerchantPo entity = entityConverter.toEntity(merchant);
+        MerchantPo entity = entityConverter.toPo(merchant);
         merchantMapper.insert(entity);
-        merchant.assignId(entity.getId());
+        merchant.setId(entity.getId());
     }
 
     @Override
@@ -44,13 +44,13 @@ public class MerchantRepositoryImpl implements MerchantRepository {
         if (entity == null) {
             throw new IllegalStateException("商户不存在: id=" + merchant.getId());
         }
-        entityConverter.updateEntity(merchant, entity);
+        entityConverter.updatePo(merchant, entity);
         merchantMapper.updateById(entity);
     }
 
     @Override
     public Optional<MerchantDo> findById(Long id) {
-        return Optional.ofNullable(merchantMapper.selectById(id)).map(entityConverter::fromEntity);
+        return Optional.ofNullable(merchantMapper.selectById(id)).map(entityConverter::toDo);
     }
 
     @Override
@@ -58,7 +58,7 @@ public class MerchantRepositoryImpl implements MerchantRepository {
         return Optional.ofNullable(merchantMapper.selectOne(
                         new LambdaQueryWrapper<MerchantPo>()
                                 .eq(MerchantPo::getMerchantNo, merchantNo)))
-                .map(entityConverter::fromEntity);
+                .map(entityConverter::toDo);
     }
 
     @Override
@@ -71,13 +71,13 @@ public class MerchantRepositoryImpl implements MerchantRepository {
                 .le(query.createdAtTo() != null, MerchantPo::getCreatedAt, query.createdAtTo())
                 .orderByDesc(MerchantPo::getCreatedAt);
         Page<MerchantPo> result = merchantMapper.selectPage(new Page<>(page, size), wrapper);
-        List<MerchantDo> merchants = result.getRecords().stream().map(entityConverter::fromEntity).toList();
+        List<MerchantDo> merchants = result.getRecords().stream().map(entityConverter::toDo).toList();
         return PageResult.of(result.getTotal(), merchants);
     }
 
     @Override
     public void saveKeyPair(MerchantKeyPairDo keyPair) {
-        merchantKeyPairMapper.insert(entityConverter.toKeyPairEntity(keyPair));
+        merchantKeyPairMapper.insert(entityConverter.toKeyPairPo(keyPair));
     }
 
     @Override
@@ -85,7 +85,7 @@ public class MerchantRepositoryImpl implements MerchantRepository {
         return merchantKeyPairMapper.selectList(new LambdaQueryWrapper<MerchantKeyPairPo>()
                         .eq(MerchantKeyPairPo::getMerchantNo, merchantNo)
                         .orderByAsc(MerchantKeyPairPo::getType))
-                .stream().map(entityConverter::toKeyPairDomain).toList();
+                .stream().map(entityConverter::toKeyPairDo).toList();
     }
 
     @Override
@@ -94,6 +94,6 @@ public class MerchantRepositoryImpl implements MerchantRepository {
                         new LambdaQueryWrapper<MerchantKeyPairPo>()
                                 .eq(MerchantKeyPairPo::getMerchantNo, merchantNo)
                                 .eq(MerchantKeyPairPo::getType, type)))
-                .map(entityConverter::toKeyPairDomain);
+                .map(entityConverter::toKeyPairDo);
     }
 }

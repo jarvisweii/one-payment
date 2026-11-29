@@ -9,8 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
- * 订单管理端应用服务实现（app 层编排）：业务实现委托领域服务 {@link OrderService}，
- * 出参为领域对象 Do，前端视图由 adapter 层转换组装。
+ * 订单管理端应用服务实现（app 层编排）：业务实现委托领域服务。
  */
 @Service
 @RequiredArgsConstructor

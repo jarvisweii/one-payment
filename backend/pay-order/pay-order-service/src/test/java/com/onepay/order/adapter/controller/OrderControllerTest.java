@@ -20,6 +20,7 @@ import com.onepay.order.app.OrderAppService;
 import com.onepay.order.app.model.OrderCreateCmd;
 import com.onepay.order.domain.enums.OrderErrorCode;
 import com.onepay.order.domain.model.OrderDo;
+import com.onepay.order.support.OrderDoFixture;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,7 +50,7 @@ class OrderControllerTest {
     }
 
     private OrderDo orderDo(String orderNo, int status) {
-        return OrderDo.restore(1L, orderNo, 202610251, "OUT-1", 1, 2,
+        return OrderDoFixture.restore(1L, orderNo, 202610251, "OUT-1", 1, 2,
                 com.onepay.order.domain.enums.OrderStatus.fromCode(status), 100L, 0L, "CNY", "商品A",
                 null, "", "", "", null, null, null,
                 LocalDateTime.of(2026, 1, 1, 0, 0), null);

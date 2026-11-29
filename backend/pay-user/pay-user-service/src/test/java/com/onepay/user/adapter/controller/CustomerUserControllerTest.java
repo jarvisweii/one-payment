@@ -51,9 +51,18 @@ class CustomerUserControllerTest {
     }
 
     private CustomerUserDo user(int userNo, int status) {
-        return CustomerUserDo.restore(1L, userNo, "nick01", "张三", "13800000000", "a@b.com",
-                CustomerUserStatus.fromCode(status), 100, "",
-                LocalDateTime.of(2026, 10, 25, 0, 0), null);
+        CustomerUserDo user = new CustomerUserDo();
+        user.setId(1L);
+        user.setUserNo(userNo);
+        user.setUsername("nick01");
+        user.setName("张三");
+        user.setPhone("13800000000");
+        user.setEmail("a@b.com");
+        user.setStatus(CustomerUserStatus.fromCode(status));
+        user.setMerchantNo(100);
+        user.setRemark("");
+        user.setCreatedAt(LocalDateTime.of(2026, 10, 25, 0, 0));
+        return user;
     }
 
     // ==================== 分页 ====================

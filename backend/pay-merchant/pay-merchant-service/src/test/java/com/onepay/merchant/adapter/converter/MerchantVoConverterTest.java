@@ -19,9 +19,19 @@ class MerchantVoConverterTest {
     private final MerchantVoConverter converter = new MerchantVoConverterImpl();
 
     private MerchantDo merchant(int status) {
-        return MerchantDo.restore(1L, 202610251, "测试商户", "张三", "13800000000", "a@b.com",
-                60, status == 9 ? null : MerchantStatus.fromCode(status), "",
-                null, "", LocalDateTime.of(2026, 10, 25, 0, 0), null);
+        MerchantDo merchant = new MerchantDo();
+        merchant.setId(1L);
+        merchant.setMerchantNo(202610251);
+        merchant.setName("测试商户");
+        merchant.setContact("张三");
+        merchant.setPhone("13800000000");
+        merchant.setEmail("a@b.com");
+        merchant.setFeeRate(60);
+        merchant.setStatus(status == 9 ? null : MerchantStatus.fromCode(status));
+        merchant.setRemark("");
+        merchant.setAuditBy("");
+        merchant.setCreatedAt(LocalDateTime.of(2026, 10, 25, 0, 0));
+        return merchant;
     }
 
     @Test
@@ -51,8 +61,7 @@ class MerchantVoConverterTest {
 
     @Test
     void toVoWithKeyPairsShouldAssembleSummaryWithoutPrivateKey() {
-        MerchantKeyPairDo pair = MerchantKeyPairDo.restore(202610251, MerchantKeyPairDo.TYPE_MERCHANT,
-                "PUB-KEY", "SECRET-KEY", LocalDateTime.of(2026, 10, 25, 0, 0), null);
+        MerchantKeyPairDo pair = keyPair(202610251, MerchantKeyPairDo.TYPE_MERCHANT, "PUB-KEY", "SECRET-KEY");
 
         MerchantVo vo = converter.toVo(merchant(1), List.of(pair));
 
@@ -64,12 +73,20 @@ class MerchantVoConverterTest {
 
     @Test
     void toKeyPairVoShouldDeriveTypeDesc() {
-        MerchantKeyPairDo pair = MerchantKeyPairDo.restore(202610251, MerchantKeyPairDo.TYPE_PLATFORM,
-                "PUB", null, null, null);
+        MerchantKeyPairDo pair = keyPair(202610251, MerchantKeyPairDo.TYPE_PLATFORM, "PUB", null);
 
         var vo = converter.toKeyPairVo(pair);
 
         assertThat(vo.getTypeDesc()).isEqualTo("平台密钥对");
         assertThat(vo.getHasPrivateKey()).isFalse();
+    }
+
+    private MerchantKeyPairDo keyPair(Integer merchantNo, int type, String publicKey, String privateKey) {
+        MerchantKeyPairDo keyPair = new MerchantKeyPairDo();
+        keyPair.setMerchantNo(merchantNo);
+        keyPair.setType(type);
+        keyPair.setPublicKey(publicKey);
+        keyPair.setPrivateKey(privateKey);
+        return keyPair;
     }
 }

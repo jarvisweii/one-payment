@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.onepay.common.exception.BusinessException;
+import com.onepay.common.exception.CommonErrorCode;
 import com.onepay.common.page.PageResult;
 import com.onepay.user.domain.enums.CustomerUserStatus;
 import com.onepay.user.domain.enums.UserErrorCode;
@@ -23,7 +24,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * 普通用户领域服务测试：mock 仓储，覆盖 userNo 生成撞库重试、定位（7101）与 Do 入参落库。
+ * 普通用户领域服务测试：业务规则（字段校验、默认值、userNo 撞库重试、
+ * 定位 7101、状态迁移）的唯一守护点。
  */
 @ExtendWith(MockitoExtension.class)
 class CustomerUserServiceImplTest {
@@ -34,64 +36,123 @@ class CustomerUserServiceImplTest {
     @InjectMocks
     private CustomerUserServiceImpl service;
 
-    private CustomerUserDo user(int userNo, int status) {
-        return CustomerUserDo.restore(1L, userNo, "nick01", "张三", "13800000000", "a@b.com",
-                CustomerUserStatus.fromCode(status), 100, "", null, null);
+    private CustomerUserDo draft() {
+        CustomerUserDo user = new CustomerUserDo();
+        user.setUsername("nick01");
+        user.setName("张三");
+        user.setPhone("13800000000");
+        user.setEmail("a@b.com");
+        user.setMerchantNo(100);
+        user.setRemark("");
+        return user;
     }
 
+    private CustomerUserDo stored(int userNo, int status) {
+        CustomerUserDo user = new CustomerUserDo();
+        user.setId(1L);
+        user.setUserNo(userNo);
+        user.setUsername("nick01");
+        user.setName("张三");
+        user.setPhone("13800000000");
+        user.setEmail("a@b.com");
+        user.setStatus(CustomerUserStatus.fromCode(status));
+        user.setMerchantNo(100);
+        user.setRemark("");
+        return user;
+    }
+
+    // ==================== register ====================
+
     @Test
-    void registerShouldGenerateUserNoWithCollisionRetryAndSave() {
-        // 第一次撞库、第二次成功：领域服务必须重试生成
+    void registerShouldGenerateUserNoWithCollisionRetryAndNormalize() {
         when(customerUserRepository.findByUserNo(anyInt()))
-                .thenReturn(Optional.of(user(1, 1)))
+                .thenReturn(Optional.of(stored(1, 1)))
                 .thenReturn(Optional.empty());
-        CustomerUserDo draft = CustomerUserDo.create("nick01", "张三", "13800000000",
-                "a@b.com", 100, "");
+        CustomerUserDo draft = draft();
+        draft.setPhone(null);
+        draft.setRemark(null);
 
-        CustomerUserDo result = service.register(draft);
+        CustomerUserDo user = service.register(draft);
 
-        assertThat(result.getUserNo()).isPositive();
-        assertThat(result.getUserNo()).isLessThan(1_000_000_000);
-        assertThat(result.getStatus()).isEqualTo(CustomerUserStatus.NORMAL);
-        verify(customerUserRepository).save(draft);
+        assertThat(user.getUserNo()).isPositive();
+        assertThat(user.getUserNo()).isLessThan(1_000_000_000);
+        assertThat(user.getStatus()).isEqualTo(CustomerUserStatus.NORMAL);
+        assertThat(user.getPhone()).isEmpty();
+        assertThat(user.getRemark()).isEmpty();
+        verify(customerUserRepository).save(user);
     }
 
     @Test
-    void updateShouldPersistGivenDomainObject() {
-        CustomerUserDo user = user(123456789, 1);
-        user.edit("王五", "13900000000", "w@b.com", "新备注");
+    void registerShouldRejectMissingRequiredFields() {
+        CustomerUserDo noName = draft();
+        noName.setName(" ");
+        assertThatThrownBy(() -> service.register(noName))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(CommonErrorCode.PARAM_ERROR);
 
-        service.update(user);
+        CustomerUserDo noUsername = draft();
+        noUsername.setUsername(" ");
+        assertThatThrownBy(() -> service.register(noUsername))
+                .isInstanceOf(BusinessException.class);
 
+        CustomerUserDo noMerchant = draft();
+        noMerchant.setMerchantNo(null);
+        assertThatThrownBy(() -> service.register(noMerchant))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    // ==================== update / toggle ====================
+
+    @Test
+    void updateShouldApplyEditableFields() {
+        when(customerUserRepository.findByUserNo(123456789)).thenReturn(Optional.of(stored(123456789, 1)));
+        CustomerUserDo input = new CustomerUserDo();
+        input.setUserNo(123456789);
+        input.setName("王五");
+        input.setPhone("13900000000");
+        input.setEmail("w@b.com");
+        input.setRemark("新备注");
+
+        CustomerUserDo user = service.update(input);
+
+        assertThat(user.getName()).isEqualTo("王五");
+        assertThat(user.getRemark()).isEqualTo("新备注");
         verify(customerUserRepository).update(user);
     }
 
     @Test
-    void toggleStatusShouldPersistGivenDomainObject() {
-        CustomerUserDo user = user(123456789, 1);
-        user.toggleStatus();
-
-        service.toggleStatus(user);
-
-        assertThat(user.getStatus()).isEqualTo(CustomerUserStatus.FROZEN);
-        verify(customerUserRepository).update(user);
-    }
-
-    @Test
-    void requireByUserNoShouldFail7101WhenMissing() {
+    void updateShouldFail7101WhenMissing() {
         when(customerUserRepository.findByUserNo(999999998)).thenReturn(Optional.empty());
+        CustomerUserDo input = new CustomerUserDo();
+        input.setUserNo(999999998);
+        input.setName("王五");
 
-        assertThatThrownBy(() -> service.requireByUserNo(999999998))
+        assertThatThrownBy(() -> service.update(input))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(UserErrorCode.CUSTOMER_USER_NOT_FOUND);
     }
 
     @Test
+    void toggleStatusShouldFlipToFrozen() {
+        when(customerUserRepository.findByUserNo(123456789)).thenReturn(Optional.of(stored(123456789, 1)));
+        CustomerUserDo input = new CustomerUserDo();
+        input.setUserNo(123456789);
+
+        CustomerUserDo user = service.toggleStatus(input);
+
+        assertThat(user.getStatus()).isEqualTo(CustomerUserStatus.FROZEN);
+        verify(customerUserRepository).update(user);
+    }
+
+    // ==================== page ====================
+
+    @Test
     void pageShouldDelegateToRepository() {
         var query = new CustomerUserPageQuery("nick", "张", 1, 100);
         when(customerUserRepository.page(eq(1L), eq(10L), eq(query)))
-                .thenReturn(PageResult.of(1, List.of(user(123456789, 1))));
+                .thenReturn(PageResult.of(1, List.of(stored(123456789, 1))));
 
         var result = service.page(1, 10, query);
 

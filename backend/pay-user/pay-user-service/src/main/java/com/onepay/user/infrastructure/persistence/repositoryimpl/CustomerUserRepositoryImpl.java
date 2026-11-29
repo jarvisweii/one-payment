@@ -28,9 +28,9 @@ public class CustomerUserRepositoryImpl implements CustomerUserRepository {
 
     @Override
     public void save(CustomerUserDo user) {
-        CustomerUserPo entity = entityConverter.toEntity(user);
+        CustomerUserPo entity = entityConverter.toPo(user);
         userMapper.insert(entity);
-        user.assignId(entity.getId());
+        user.setId(entity.getId());
     }
 
     @Override
@@ -39,7 +39,7 @@ public class CustomerUserRepositoryImpl implements CustomerUserRepository {
         if (entity == null) {
             throw new IllegalStateException("普通用户不存在: id=" + user.getId());
         }
-        entityConverter.updateEntity(user, entity);
+        entityConverter.updatePo(user, entity);
         userMapper.updateById(entity);
     }
 
@@ -48,7 +48,7 @@ public class CustomerUserRepositoryImpl implements CustomerUserRepository {
         return Optional.ofNullable(userMapper.selectOne(
                         new LambdaQueryWrapper<CustomerUserPo>()
                                 .eq(CustomerUserPo::getUserNo, userNo)))
-                .map(entityConverter::fromEntity);
+                .map(entityConverter::toDo);
     }
 
     @Override
@@ -63,6 +63,6 @@ public class CustomerUserRepositoryImpl implements CustomerUserRepository {
                 .orderByDesc(CustomerUserPo::getCreatedAt);
         Page<CustomerUserPo> result = userMapper.selectPage(new Page<>(page, size), wrapper);
         return PageResult.of(result.getTotal(),
-                result.getRecords().stream().map(entityConverter::fromEntity).toList());
+                result.getRecords().stream().map(entityConverter::toDo).toList());
     }
 }

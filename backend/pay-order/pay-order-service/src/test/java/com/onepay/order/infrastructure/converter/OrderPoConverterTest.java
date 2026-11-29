@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.onepay.order.domain.enums.OrderStatus;
 import com.onepay.order.domain.model.OrderDo;
 import com.onepay.order.infrastructure.persistence.entity.OrderPo;
+import com.onepay.order.support.OrderDoFixture;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 
@@ -17,18 +18,18 @@ class OrderPoConverterTest {
     private final OrderPoConverter converter = new OrderPoConverterImpl();
 
     private OrderDo order() {
-        return OrderDo.create(202610251, "OUT-1", 1, 2, 100L, "测试商品",
+        return OrderDoFixture.create(202610251, "OUT-1", 1, 2, 100L, "测试商品",
                 "https://notify.example.com", null, null);
     }
 
     @Test
-    void toEntityShouldMapAllFieldsAndDomainStatusCode() {
-        OrderDo order = OrderDo.restore(null, "P20260101000000123456", 202610251, "OUT-1", 1, 2,
+    void toPoShouldMapAllFieldsAndDomainStatusCode() {
+        OrderDo order = OrderDoFixture.restore(null, "P20260101000000123456", 202610251, "OUT-1", 1, 2,
                 OrderStatus.PAY_SUCCESS, 100L, 0L, "CNY", "测试商品",
                 "https://notify.example.com", "CH-001", "", "", null,
                 LocalDateTime.of(2026, 1, 2, 12, 0), null, null, null);
 
-        OrderPo entity = converter.toEntity(order);
+        OrderPo entity = converter.toPo(order);
 
         assertThat(entity.getOrderNo()).isEqualTo(order.getOrderNo());
         assertThat(entity.getMerchantNo()).isEqualTo(202610251);
@@ -47,24 +48,24 @@ class OrderPoConverterTest {
     }
 
     @Test
-    void toEntityShouldLeaveIdAndAuditColumnsNull() {
-        assertThat(converter.toEntity(order()).getId()).isNull();
-        assertThat(converter.toEntity(order()).getCreatedAt()).isNull();
-        assertThat(converter.toEntity(order()).getUpdatedAt()).isNull();
-        assertThat(converter.toEntity(order()).getDeletedAt()).isNull();
+    void toPoShouldLeaveIdAndAuditColumnsNull() {
+        assertThat(converter.toPo(order()).getId()).isNull();
+        assertThat(converter.toPo(order()).getCreatedAt()).isNull();
+        assertThat(converter.toPo(order()).getUpdatedAt()).isNull();
+        assertThat(converter.toPo(order()).getDeletedAt()).isNull();
     }
 
     @Test
-    void updateEntityShouldSyncDomainStateWithoutTouchingIdAndAudit() {
+    void updatePoShouldSyncDomainStateWithoutTouchingIdAndAudit() {
         OrderPo entity = new OrderPo();
         entity.setId(7L);
         entity.setCreatedAt(LocalDateTime.of(2026, 1, 1, 0, 0));
-        OrderDo order = OrderDo.restore(null, "P20260101000000123456", 202610251, "OUT-1", 1, 2,
+        OrderDo order = OrderDoFixture.restore(null, "P20260101000000123456", 202610251, "OUT-1", 1, 2,
                 OrderStatus.PAY_SUCCESS, 100L, 0L, "CNY", "测试商品",
                 "https://notify.example.com", "CH-9", "", "", null,
                 LocalDateTime.of(2026, 1, 2, 8, 0), null, null, null);
 
-        converter.updateEntity(order, entity);
+        converter.updatePo(order, entity);
 
         assertThat(entity.getId()).isEqualTo(7L);
         assertThat(entity.getCreatedAt()).isEqualTo(LocalDateTime.of(2026, 1, 1, 0, 0));
@@ -74,7 +75,7 @@ class OrderPoConverterTest {
     }
 
     @Test
-    void fromEntityShouldReconstituteDomainWithStatusRestored() {
+    void toDoShouldReconstituteDomainWithStatusRestored() {
         OrderPo entity = new OrderPo();
         entity.setId(7L);
         entity.setOrderNo("P20260101000000123456");
@@ -92,7 +93,7 @@ class OrderPoConverterTest {
         entity.setExpireTime(LocalDateTime.of(2026, 1, 3, 0, 0));
         entity.setPayTime(LocalDateTime.of(2026, 1, 2, 8, 0));
 
-        OrderDo order = converter.fromEntity(entity);
+        OrderDo order = converter.toDo(entity);
 
         assertThat(order.getId()).isEqualTo(7L);
         assertThat(order.getOrderNo()).isEqualTo("P20260101000000123456");
@@ -112,16 +113,16 @@ class OrderPoConverterTest {
     }
 
     @Test
-    void fromEntityShouldMapNullStatusToNull() {
+    void toDoShouldMapNullStatusToNull() {
         OrderPo entity = new OrderPo();
         entity.setStatus(null);
 
-        assertThat(converter.fromEntity(entity).getStatus()).isNull();
+        assertThat(converter.toDo(entity).getStatus()).isNull();
     }
 
     @Test
-    void fromEntityShouldPreserveNullsAsIs() {
-        OrderDo order = converter.fromEntity(new OrderPo());
+    void toDoShouldPreserveNullsAsIs() {
+        OrderDo order = converter.toDo(new OrderPo());
 
         assertThat(order.getId()).isNull();
         assertThat(order.getOrderNo()).isNull();
@@ -134,7 +135,7 @@ class OrderPoConverterTest {
     }
 
     @Test
-    void fromEntityShouldReturnNullOnNullEntity() {
-        assertThat(converter.fromEntity(null)).isNull();
+    void toDoShouldReturnNullOnNullEntity() {
+        assertThat(converter.toDo(null)).isNull();
     }
 }

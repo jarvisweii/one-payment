@@ -8,46 +8,51 @@ import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 
 /**
- * 普通用户领域模型（{@link CustomerUserDo}）↔ 持久化实体（{@link CustomerUserPo}）单源转换器。
- * <p>id/审计三列为实体侧独有，写侧映射一律 ignore（createdAt/updatedAt 在领域模型为
- * 读侧展示字段，仅 fromEntity 方向注入）；重建方向经 {@link CustomerUserDo#restore}
- * 重构工厂，绕过创建校验。</p>
+ * 普通用户持久化转换器（infrastructure 层）：领域对象（数据载体）↔ 持久化对象。
+ * <p>id / 审计三列为实体侧独有，写侧一律 ignore；createdAt / updatedAt 仅 Po → Do 注入。</p>
  */
 @Mapper(componentModel = "spring")
 public interface CustomerUserPoConverter {
 
     /**
-     * 领域对象 → 实体（insert 场景：主键/审计/软删列留空由持久层处理）；
-     * status 写域状态码
+     * 领域对象 → 持久化对象（insert 场景）
      */
     @Mapping(target = "status", expression = "java(user.getStatus() == null ? null : user.getStatus().getCode())")
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "deletedAt", ignore = true)
-    CustomerUserPo toEntity(CustomerUserDo user);
+    CustomerUserPo toPo(CustomerUserDo user);
 
     /**
-     * 领域对象当前状态同步到已存在实体（编辑/启停推进场景）：不改主键与审计三列。
+     * 领域对象 → 已存在持久化对象（更新场景）：不改主键与审计三列
      */
     @Mapping(target = "status", expression = "java(user.getStatus() == null ? null : user.getStatus().getCode())")
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "deletedAt", ignore = true)
-    void updateEntity(CustomerUserDo user, @MappingTarget CustomerUserPo entity);
+    void updatePo(CustomerUserDo user, @MappingTarget CustomerUserPo po);
 
     /**
-     * 实体 → 领域对象：经 restore 重构工厂重建，不做创建校验；
-     * 域状态由 status code 经 {@link CustomerUserStatus#fromCode} 还原。
+     * 持久化对象 → 领域对象：状态码经 fromCode 还原。
      */
-    default CustomerUserDo fromEntity(CustomerUserPo entity) {
-        if (entity == null) {
+    default CustomerUserDo toDo(CustomerUserPo po) {
+        if (po == null) {
             return null;
         }
-        return CustomerUserDo.restore(entity.getId(), entity.getUserNo(), entity.getUsername(),
-                entity.getName(), entity.getPhone(), entity.getEmail(),
-                CustomerUserStatus.fromCode(entity.getStatus()), entity.getMerchantNo(), entity.getRemark(),
-                entity.getCreatedAt(), entity.getUpdatedAt());
+        CustomerUserDo user = new CustomerUserDo();
+        user.setId(po.getId());
+        user.setUserNo(po.getUserNo());
+        user.setUsername(po.getUsername());
+        user.setName(po.getName());
+        user.setPhone(po.getPhone());
+        user.setEmail(po.getEmail());
+        user.setStatus(CustomerUserStatus.fromCode(po.getStatus()));
+        user.setMerchantNo(po.getMerchantNo());
+        user.setRemark(po.getRemark());
+        user.setCreatedAt(po.getCreatedAt());
+        user.setUpdatedAt(po.getUpdatedAt());
+        return user;
     }
 }

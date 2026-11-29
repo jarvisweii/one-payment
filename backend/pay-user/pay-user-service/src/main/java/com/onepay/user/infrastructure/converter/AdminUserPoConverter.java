@@ -9,17 +9,15 @@ import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 
 /**
- * 管理端用户领域模型（{@link AdminUserDo}）↔ 持久化实体（{@link AdminUserPo}）单源转换器。
- * <p>id/审计三列为实体侧独有，写侧映射一律 ignore（createdAt/updatedAt 在领域模型为
- * 读侧展示字段，仅 fromEntity 方向注入）；重建方向经 {@link AdminUserDo#restore}
- * 重构工厂，绕过创建校验。</p>
+ * 管理端用户持久化转换器（infrastructure 层）：领域对象（数据载体）↔ 持久化对象。
+ * <p>id / 审计三列为实体侧独有，写侧一律 ignore；createdAt / updatedAt 仅 Po → Do 注入。
+ * 角色 / 状态枚举与状态码互转显式表达。</p>
  */
 @Mapper(componentModel = "spring")
 public interface AdminUserPoConverter {
 
     /**
-     * 领域对象 → 实体（insert 场景：主键/审计/软删列留空由持久层处理）；
-     * role/status 写域枚举码
+     * 领域对象 → 持久化对象（insert 场景）
      */
     @Mapping(target = "role", expression = "java(user.getRole() == null ? null : user.getRole().getCode())")
     @Mapping(target = "status", expression = "java(user.getStatus() == null ? null : user.getStatus().getCode())")
@@ -28,10 +26,10 @@ public interface AdminUserPoConverter {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "deletedAt", ignore = true)
-    AdminUserPo toEntity(AdminUserDo user);
+    AdminUserPo toPo(AdminUserDo user);
 
     /**
-     * 领域对象当前状态同步到已存在实体（编辑/启停/改密推进场景）：不改主键与审计三列。
+     * 领域对象 → 已存在持久化对象（更新场景）：不改主键与审计三列
      */
     @Mapping(target = "role", expression = "java(user.getRole() == null ? null : user.getRole().getCode())")
     @Mapping(target = "status", expression = "java(user.getStatus() == null ? null : user.getStatus().getCode())")
@@ -40,19 +38,27 @@ public interface AdminUserPoConverter {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "deletedAt", ignore = true)
-    void updateEntity(AdminUserDo user, @MappingTarget AdminUserPo entity);
+    void updatePo(AdminUserDo user, @MappingTarget AdminUserPo po);
 
     /**
-     * 实体 → 领域对象：经 restore 重构工厂重建，不做创建校验；
-     * 枚举由 code 经 fromCode 还原。
+     * 持久化对象 → 领域对象：枚举经 fromCode 还原。
      */
-    default AdminUserDo fromEntity(AdminUserPo entity) {
-        if (entity == null) {
+    default AdminUserDo toDo(AdminUserPo po) {
+        if (po == null) {
             return null;
         }
-        return AdminUserDo.restore(entity.getId(), entity.getUsername(), entity.getName(),
-                AdminRole.fromCode(entity.getRole()), entity.getEmail(), entity.getPhone(),
-                entity.getPasswordHash(), AdminUserStatus.fromCode(entity.getStatus()),
-                entity.getLastLoginAt(), entity.getCreatedAt(), entity.getUpdatedAt());
+        AdminUserDo user = new AdminUserDo();
+        user.setId(po.getId());
+        user.setUsername(po.getUsername());
+        user.setName(po.getName());
+        user.setRole(AdminRole.fromCode(po.getRole()));
+        user.setEmail(po.getEmail());
+        user.setPhone(po.getPhone());
+        user.setPasswordHash(po.getPasswordHash());
+        user.setStatus(AdminUserStatus.fromCode(po.getStatus()));
+        user.setLastLoginAt(po.getLastLoginAt());
+        user.setCreatedAt(po.getCreatedAt());
+        user.setUpdatedAt(po.getUpdatedAt());
+        return user;
     }
 }

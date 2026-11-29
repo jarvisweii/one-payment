@@ -17,6 +17,7 @@ import com.onepay.common.page.PageResult;
 import com.onepay.order.domain.enums.OrderStatus;
 import com.onepay.order.domain.model.OrderDo;
 import com.onepay.order.domain.repository.OrderRepository;
+import com.onepay.order.support.OrderDoFixture;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -40,7 +41,7 @@ class OrderServiceImplTest {
     private OrderServiceImpl service;
 
     private OrderDo order(String outTradeNo) {
-        return OrderDo.restore(null, "P20260101000000123450", 202610251, outTradeNo, 1, 2,
+        return OrderDoFixture.restore(null, "P20260101000000123450", 202610251, outTradeNo, 1, 2,
                 OrderStatus.WAIT_PAY, 100L, 0L, "CNY", "测试商品",
                 "", "", "", "", null, null, null, null, null);
     }
@@ -112,7 +113,7 @@ class OrderServiceImplTest {
 
     @Test
     void pageShouldDelegateToRepository() {
-        OrderDo saved = OrderDo.restore(1L, "P20260101000000123456", 202610251, "OUT-1", 1, 2,
+        OrderDo saved = OrderDoFixture.restore(1L, "P20260101000000123456", 202610251, "OUT-1", 1, 2,
                 OrderStatus.WAIT_PAY, 100L, 0L, "CNY", "测试商品",
                 "", "", "", "", null, null, null,
                 LocalDateTime.of(2026, 1, 1, 0, 0), null);

@@ -54,6 +54,10 @@ backend/
 
 ## 4. 代码范式（分层架构：adapter / app / domain / infrastructure，全服务通用）
 
+> **范式变更（2026-11-29 用户拍板）：放弃充血模型**。领域对象改为数据载体（`@Data`，字段 + 领域枚举 + 常量），
+> 业务规则（字段校验、默认值、单号生成、状态迁移、查重）集中在领域服务；层间对象转换全部由 MapStruct converter 完成，
+> 不再由领域静态工厂 / 行为方法承担组装与迁移。
+
 > **迁移状态**：存量代码已于 2026-11-29 完成 §4 四层迁移（三个服务均为 adapter / app / domain / infrastructure 结构，ArchUnit 按 §4.7 依赖规则守护）。**命名 / 对象 / 转换器规范（Dto / Cmd / Do / Po 后缀、adapter 入参 record、MapStructPlus）为 2026-11-29 新增定案，代码迁移待执行（清单见 §10）**。Dubbo 与 `pay-xxx-api` 契约模块仍为规划未建（§4.3 / §11），无调用点不预建（YAGNI）。
 
 ### 4.1 分层与包结构（自上而下：adapter → app → domain → infrastructure）
@@ -72,7 +76,7 @@ com.onepay.xxx/
 │   ├── model/          编排入参（XxxCmd 写命令 / XxxQuery 读查询，record）
 │   └── impl/           应用服务实现（事务边界 / 委托领域工厂与仓储）
 ├── domain/           领域层：业务规则唯一归属地
-│   ├── model/          充血领域实体（行为方法承载状态迁移）
+│   ├── model/          领域对象（数据载体：字段 + 领域枚举 + 常量，无行为方法）
 │   ├── service/        领域服务接口（实现类位于 service/impl/，@Service 注入仓储接口；domain 层唯一 Spring 豁免点）
 │   ├── repository/     仓储接口（实现由 infrastructure 提供）
 │   ├── gateway/        外部服务防腐层接口（实现由 infrastructure 提供）
@@ -97,8 +101,8 @@ com.onepay.xxx/
 ### 4.2 各层职责与禁止事项
 
 - **adapter**：只做协议适配——参数绑定与 JSR-380 校验、认证凭证提取、`XxxDto → XxxCmd` 与 `XxxDo → XxxVo` 转换（MapStructPlus）、调用 app、响应组装与错误码映射；不写业务规则。Dubbo 实现（`rpc/`）与本服务 api 模块接口一一对应。
-- **app**：编排用例——应用服务统一命名 `XxxAppService` / `XxxAppServiceImpl`（管理端口径 `XxxAdminAppService`）；事务边界（`@Transactional(rollbackFor = Exception.class)`）、**Cmd/Query → Do 的组装在此完成**（`XxxCmd` 经领域工厂 / `restore` 组装为 Do，平台编号由领域服务登记时回填）、调度 domain 领域服务与实体行为、返回 Do；不写业务规则（校验、状态迁移、业务判定归 domain）。并发状态推进（回调 / 运维触发）用「`SELECT ... FOR UPDATE` 行锁 + 终态幂等（已是目标终态直接返回，相反终态抛域状态异常）」模式。
-- **domain**：业务规则唯一归属——充血实体、领域服务、repository / gateway 接口、领域枚举。**领域服务写方法入参一律为 `XxxDo`**（不接 Cmd / 散字段）；读 / 定位方法以业务主键或 Query 对象查询。
+- **app**：编排用例——应用服务统一命名 `XxxAppService` / `XxxAppServiceImpl`（管理端口径 `XxxAdminAppService`）；事务边界（`@Transactional(rollbackFor = Exception.class)`）、**Cmd/Query → Do 的转换在此完成**（`app/converter` 经 MapStruct 由 Cmd 映射为 Do；单号 / 状态 / 默认值由领域服务在 Do 上赋值）、调度领域服务、返回 Do；不写业务规则（校验、状态迁移、业务判定归 domain）。并发状态推进（回调 / 运维触发）用「`SELECT ... FOR UPDATE` 行锁 + 终态幂等（已是目标终态直接返回，相反终态抛域状态异常）」模式。
+- **domain**：业务规则唯一归属——领域服务（校验 / 默认值 / 单号 / 状态迁移 / 查重口径）、数据载体、repository / gateway 接口、领域枚举。**领域服务写方法入参一律为 `XxxDo`**（不接 Cmd / 散字段）；读 / 定位方法以业务主键或 Query 对象查询。
 - **infrastructure**：技术实现——repositoryImpl（MyBatis-Plus，Wrapper / 分页细节封死在 Impl）、cache、client、mq producer、config；mapper / entity / SQL 细节不出本层。
 
 ### 4.3 对外契约模块 pay-xxx-api
@@ -119,40 +123,41 @@ com.onepay.xxx/
 | adapter（入参） | HTTP 请求契约 | `XxxDto`：请求 `XxxReqDto`、分页查询 `XxxPageQueryDto` | **一律 record（不可变）** | Dto 不出 adapter 层（app / domain / infrastructure 不得引用） |
 | adapter（出参） | 前端视图 | `XxxVo`（OrderVo / MerchantVo…） | @Data class 或 record | Vo 不出 adapter 层（仅 adapter 内 Do→Vo 转换后返回前端） |
 | app | 编排入参 | 写命令 `XxxCmd`（批量 `XxxBatchCmd`）；读查询复用 domain 的 `XxxPageQuery` | record | app 出参为领域对象 Do；Cmd 不进 domain |
-| domain | 领域对象 | `XxxDo`（OrderDo / MerchantDo / AdminUserDo…） | 充血 class（禁 setter、静态工厂、行为方法） | Do 的定义唯一归 domain；adapter / app 编排与出参转换可引用（依赖方向 adapter→app→domain 合法） |
+| domain | 领域对象 | `XxxDo`（OrderDo / MerchantDo / AdminUserDo…） | 数据载体：`@Data`（字段 + 领域枚举 + 常量），无行为方法 | Do 的定义唯一归 domain；业务规则由 domain/service 承载；app / adapter / infra 经 converter 读写 |
 | infrastructure | 持久化对象 | `XxxPo`（OrderPo / MerchantPo…） | @Data（表映射，纯 getter/setter） | Po 不出 infrastructure（仓储接口出入参均为 Do） |
 | pay-common | 通用载体 | `PageResult<T>`（不套 Do 后缀） | record | 分页结果载体（total + 当前页数据），跨服务共用；仓储接口、领域服务、app 出参统一返回本对象。职责区分：`Page` 为对外分页视图载体、`PageResponse` 为 HTTP 响应包装，属命名规则显式例外 |
 
 - 前端视图 Vo 与 Dubbo 契约 Dto（`xxx-api` 的 `XxxReqDto` / `XxxRespDto`）**分离**：二者字段可能相近但演进节奏独立，不得混用。
 - 对象流向（以创建订单为例）：
-  `OrderCreateReqDto`(record, adapter) →(MapStructPlus)→ `OrderCreateCmd`(app) →(委托 OrderDo.create 工厂)→ `OrderDo` →(仓储接口)→ infra 内 `OrderDo ↔ OrderPo` 转换；
-  查询链：`OrderPo` →(infra 转换)→ `OrderDo` →(MapStructPlus, adapter)→ `OrderVo` 返回前端。
+  `OrderCreateReqDto`(record, adapter) →(MapStruct converter)→ `OrderCreateCmd`(app) →(app/converter: Cmd→Do)→ `OrderDo`
+  →(领域服务校验 / 单号 / 默认值)→(仓储接口)→ infra 内 `OrderDo ↔ OrderPo` 转换；
+  查询链：`OrderPo` →(infra 转换)→ `OrderDo` →(adapter/converter)→ `OrderVo` 返回前端。
 
 ### 4.5 转换与防腐（MapStructPlus）
 
 - 层间转换统一使用 **MapStructPlus**（取代 MapStruct；版本由 pay-parent dependencyManagement 托管）：简单同构映射用 `@AutoMapper` 声明，含委托 / 派生逻辑的转换器实现其 `Converter<S, T>` 接口；**禁止手写 toPo / toDo / toRespDto 等字段拷贝私有方法**。
 - 转换只发生在层边界，层内不转：
   - `adapter/converter`：`XxxDto → XxxCmd`（入站）、`XxxDo → XxxVo`（出站）；
-  - `app`：`XxxCmd → XxxDo`——**目标为 Do 的转换必须委托领域静态工厂（create / restore）**，充血模型构造私有，转换器无法直接构造；
-  - `infrastructure/converter`：`XxxDo ↔ XxxPo`（Do→Po 写侧 id / createdAt / updatedAt / deletedAt 一律 ignore；Po→Do 经 restore 重建）。
-- **凡源是 Do 的方向用 getter 自动映射**；字段名不一致或派生字段（如 statusDesc）在 Converter 内以方法承载，枚举 ↔ 码转换显式表达，不做隐式约定。
+  - `app/converter`：`XxxCmd → XxxDo`——领域对象为数据载体，MapStruct 直接映射；单号 / 状态 / 默认值 / 校验由领域服务在入参 Do 上完成（提交后仍由同一对象返回）；
+  - `infrastructure/converter`：`XxxDo ↔ XxxPo`（`toPo` / `updatePo` 写侧 id / createdAt / updatedAt / deletedAt 一律 ignore；`toDo` 由 Po 逐字段回填，枚举经 `fromCode` 还原）。
+- 字段名不一致或派生字段（如 statusDesc）在 Converter 内以方法承载，枚举 ↔ 码转换显式表达（`expression` / `fromCode`），不做隐式约定。
 - 外部服务契约（未来 `xxx-api` / client）：`外部 Dto ↔ Do` 的防腐转换收敛在 `infrastructure/client` 内完成。
 
-### 4.6 领域实体规范
+### 4.6 领域对象规范
 
-1. 可变 class，手写必要 getter，**禁止 setter、禁止 lombok @Data**；命名 `XxxDo`，位于 `domain/model/`。
-2. 字段对应业务列；id 可保留用于回填；审计列 / 软删列归持久化实体。若响应视图需要展示创建 / 更新时间，领域模型可携带 `createdAt` / `updatedAt` 只读字段（restore 注入，写侧 toEntity / updateEntity 仍 ignore）。
-3. **静态工厂 `create(...)` 承载全部创建校验与默认值**（含单号生成等）；构造器私有，禁止裸 new。持久化主键回填经 `assignId(...)`（仅供仓储实现调用，业务代码不得使用）。
-4. **行为方法承载状态迁移与断言**（如 `markPaid` / `close` / 审核 / 启停）：前置校验当前状态，非法迁移抛 `BusinessException`；迁移只通过行为方法发生，外部不得直接改状态字段。
-5. `restore(...)` 仅供持久化层重建领域对象（Javadoc 注明）：不做创建校验、不生成单号，字段原样赋值；禁止业务代码用它凭空造对象。
-6. 提供语义查询方法（`isFinal()` 等）；状态判断调用枚举方法而非裸比较。
+1. 命名 `XxxDo`，位于 `domain/model/`；可变 class（lombok `@Data`），字段对应业务列。
+2. 允许承载领域枚举（如 `OrderStatus` / `MerchantStatus`）与领域常量（如金额上限、超管用户名）；**不含行为方法、不含静态工厂、不含仓储依赖**。
+3. 业务规则（字段校验、默认值归一化、单号生成、状态迁移合法性、查重与撞键口径）**全部在 `domain/service` 实现**；领域对象只承载数据。
+4. 状态字段只能由领域服务修改（app / adapter / infra 不得直接改 status）；domain/service 内以业务方法（register / update / audit / toggleStatus 等）封装"校验 + 迁移 + 落库"。
+5. `id` 与 `createdAt` / `updatedAt` 为持久化侧字段：写侧由 infra converter ignore，读侧由 `toDo` 注入。
+6. 层间转换一律通过 converter（MapStruct），不得在 service / controller 手写字段拷贝。
 
 ### 4.7 分层守护与测试
 
 - **ArchUnit 四层依赖规则**（各服务 `architecture/ArchitectureTest`，已生效）：domain 不依赖 adapter / app / infrastructure；app 不依赖 adapter（含 `adapter/dto` / `adapter/vo`——**Dto / Vo 不出 adapter**）与 infrastructure；adapter 不依赖 infrastructure；infrastructure 不依赖 adapter / app。
 
-- 领域测试（`domain/*Test`）：不 mock、不连库，覆盖校验 / 默认值 / 状态迁移 / 非法迁移。
-- app 测试：mock repository / gateway 接口（领域模型出入参），断言编排与事务边界。
+- 领域服务测试（`domain/service/impl/*Test`）：mock 仓储，覆盖全部业务规则（校验 / 默认值 / 单号生成 / 状态迁移 / 非法迁移 / 查重口径）——规则测试的唯一守护点，领域对象（数据载体）不单独测试。
+- app 测试：mock 领域服务、使用真实 converter，断言 Cmd→Do 转换与委托。
 - adapter 测试：web 层 MockMvc / Dubbo 实现直调，断言协议适配与错误码映射。
 
 ### 4.8 Dubbo 规范
@@ -165,7 +170,7 @@ com.onepay.xxx/
 ## 5. 后端硬规则（红线）
 
 1. **禁连数据库**。DDL 与数据操作由用户手动执行；Agent 只能改 `backend/sql/` 下的 SQL 文件，改完提示用户执行 `bash backend/sql/verify_schema.sh` 校验。
-2. **领域状态只能经行为方法变更**，禁止直接改 status 字段。
+2. **状态变更只能由领域服务执行**：app / adapter / infra 不得直接改 `status` 字段；领域服务内完成校验与迁移后再落库。
 3. **写操作必须幂等**。业务表必须有业务唯一键（`uk_`）；单笔写路径「先查后写 + `DuplicateKeyException` 兜底」；幂等键语义按各服务 §6。
 4. **错误码先登记后使用**：新码先登记 `docs/error-codes.md`，再在对应服务实现 `ErrorCode` 接口；pay-common 只保留 1xxx。
 5. **配置安全**：`application.yml` 不设默认 active profile；敏感配置 `${ENV_VAR}` 占位。
@@ -191,7 +196,7 @@ com.onepay.xxx/
 
 - 库 `pay_order`：`t_order`（订单，单表承载全部字段与状态机）、`t_channel_callback`（表保留、代码未接入）。错误码 3xxx。
 - 端点见 §3；无商户侧分页端点、无回调端点、无鉴权。
-- 领域：`domain/model/Order.java`（`create` / `restore` 静态工厂；单号在工厂内生成，P 前缀）。
+- 领域：`domain/model/OrderDo.java`（数据载体，P 前缀单号与状态默认值由 `domain/service/impl/OrderServiceImpl` 创建时赋值）。
 - 代付 / 退款已整域删除：`OrderType` 值 2/3、`OrderStatus` 退款态与 `refund_amount` 列、T/R 单号前缀、4xxx/5xxx 码段均为预留；恢复时按独立表模式重新设计，不复活旧代码。
 - 红线：
   - 单表口径：读写与分页都是单表操作；幂等键 `uk_order_no` + `uk_merchant_out_trade`。

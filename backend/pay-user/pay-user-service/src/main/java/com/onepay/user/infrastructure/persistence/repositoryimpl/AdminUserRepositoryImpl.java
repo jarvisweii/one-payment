@@ -28,9 +28,9 @@ public class AdminUserRepositoryImpl implements AdminUserRepository {
 
     @Override
     public void save(AdminUserDo user) {
-        AdminUserPo entity = entityConverter.toEntity(user);
+        AdminUserPo entity = entityConverter.toPo(user);
         adminUserMapper.insert(entity);
-        user.assignId(entity.getId());
+        user.setId(entity.getId());
     }
 
     @Override
@@ -39,7 +39,7 @@ public class AdminUserRepositoryImpl implements AdminUserRepository {
         if (entity == null) {
             throw new IllegalStateException("管理端用户不存在: id=" + user.getId());
         }
-        entityConverter.updateEntity(user, entity);
+        entityConverter.updatePo(user, entity);
         adminUserMapper.updateById(entity);
     }
 
@@ -54,7 +54,7 @@ public class AdminUserRepositoryImpl implements AdminUserRepository {
         return Optional.ofNullable(adminUserMapper.selectOne(
                         new LambdaQueryWrapper<AdminUserPo>()
                                 .eq(AdminUserPo::getUsername, username)))
-                .map(entityConverter::fromEntity);
+                .map(entityConverter::toDo);
     }
 
     @Override
@@ -69,6 +69,6 @@ public class AdminUserRepositoryImpl implements AdminUserRepository {
                 .orderByDesc(AdminUserPo::getCreatedAt);
         Page<AdminUserPo> result = adminUserMapper.selectPage(new Page<>(page, size), wrapper);
         return PageResult.of(result.getTotal(),
-                result.getRecords().stream().map(entityConverter::fromEntity).toList());
+                result.getRecords().stream().map(entityConverter::toDo).toList());
     }
 }

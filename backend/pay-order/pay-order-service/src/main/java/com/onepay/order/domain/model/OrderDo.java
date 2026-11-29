@@ -1,17 +1,15 @@
 package com.onepay.order.domain.model;
 
-import com.onepay.common.exception.BusinessException;
-import com.onepay.common.exception.CommonErrorCode;
-import com.onepay.common.util.OrderNoGenerator;
-import com.onepay.order.domain.enums.OrderErrorCode;
 import com.onepay.order.domain.enums.OrderStatus;
 import java.time.LocalDateTime;
+import lombok.Data;
 
 /**
- * 订单聚合根（充血领域模型）。
- * <p>纯 Java：手写必要 getter、无 setter；所有创建校验由静态工厂 {@link #create} 承载，
- * 所有状态迁移由行为方法承载，外部只能通过行为改变订单状态。</p>
+ * 订单领域对象（数据载体）：字段与业务列对应，状态使用领域枚举。
+ * <p>业务规则（字段校验、默认值、单号生成、状态迁移）由领域服务 {@code OrderService} 承载，
+ * 本类不再包含行为方法；层间转换统一由 MapStruct converter 完成。</p>
  */
+@Data
 public class OrderDo {
 
     /**
@@ -19,204 +17,103 @@ public class OrderDo {
      */
     public static final long MAX_AMOUNT = 100_000_000_00L;
 
+    /**
+     * 主键（持久化层回填，不对外暴露）
+     */
     private Long id;
+
+    /**
+     * 平台订单号（P 前缀，领域服务创建时生成）
+     */
     private String orderNo;
+
+    /**
+     * 商户编号
+     */
     private Integer merchantNo;
+
+    /**
+     * 商户订单号
+     */
     private String outTradeNo;
+
+    /**
+     * 支付渠道
+     */
     private Integer payChannel;
+
+    /**
+     * 支付方式
+     */
     private Integer payType;
+
+    /**
+     * 订单状态
+     */
     private OrderStatus status;
+
+    /**
+     * 金额（分）
+     */
     private Long amount;
+
+    /**
+     * 已退款金额（分）
+     */
     private Long refundAmount;
+
+    /**
+     * 币种
+     */
     private String currency;
+
+    /**
+     * 商品标题
+     */
     private String subject;
+
+    /**
+     * 异步通知地址
+     */
     private String notifyUrl;
+
+    /**
+     * 渠道单号
+     */
     private String channelOrderNo;
+
+    /**
+     * 渠道错误码
+     */
     private String errCode;
+
+    /**
+     * 渠道错误信息
+     */
     private String errMsg;
+
+    /**
+     * 订单过期时间
+     */
     private LocalDateTime expireTime;
+
+    /**
+     * 支付时间
+     */
     private LocalDateTime payTime;
+
+    /**
+     * 关闭时间
+     */
     private LocalDateTime closeTime;
+
+    /**
+     * 创建时间（读侧展示字段，写侧由持久层维护）
+     */
     private LocalDateTime createdAt;
+
+    /**
+     * 更新时间（读侧展示字段，写侧由持久层维护）
+     */
     private LocalDateTime updatedAt;
-
-    private OrderDo() {
-    }
-
-    /**
-     * 创建待支付订单：承载全部创建校验与默认值。
-     */
-    public static OrderDo create(Integer merchantNo, String outTradeNo, Integer payChannel, Integer payType,
-                               Long amount, String subject, String notifyUrl,
-                               String currency, LocalDateTime expireTime) {
-        if (merchantNo == null) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "merchantNo非法");
-        }
-        if (outTradeNo == null || outTradeNo.isBlank()) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "outTradeNo不能为空");
-        }
-        if (amount == null || amount <= 0) {
-            throw new BusinessException(OrderErrorCode.ORDER_AMOUNT_INVALID, "订单金额必须大于0");
-        }
-        if (amount > MAX_AMOUNT) {
-            throw new BusinessException(OrderErrorCode.ORDER_AMOUNT_INVALID, "订单金额超限，最大一亿元");
-        }
-        if (payChannel == null || payChannel < 1 || payChannel > 3) {
-            throw new BusinessException(OrderErrorCode.ORDER_AMOUNT_INVALID, "支付渠道非法");
-        }
-        if (payType == null) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "payType不能为空");
-        }
-        if (subject == null || subject.isBlank()) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "subject不能为空");
-        }
-
-        OrderDo order = new OrderDo();
-        order.orderNo = OrderNoGenerator.generate();
-        order.merchantNo = merchantNo;
-        order.outTradeNo = outTradeNo;
-        order.payChannel = payChannel;
-        order.payType = payType;
-        order.status = OrderStatus.WAIT_PAY;
-        order.amount = amount;
-        order.refundAmount = 0L;
-        order.currency = (currency == null || currency.isBlank()) ? "CNY" : currency;
-        order.subject = subject;
-        order.notifyUrl = notifyUrl == null ? "" : notifyUrl;
-        order.channelOrderNo = "";
-        order.errCode = "";
-        order.errMsg = "";
-        order.expireTime = expireTime;
-        return order;
-    }
-
-    /**
-     * 重构工厂：仅供持久化层重建领域对象，绕过创建校验。
-     * <p>不做创建校验、不生成单号，所有字段（含 null）原样赋值；
-     * 状态由调用方经 {@link OrderStatus#fromCode(Integer)} 还原后传入。
-     * createdAt/updatedAt 为读侧展示字段（响应视图需要），写侧由持久层维护。</p>
-     */
-    public static OrderDo restore(Long id, String orderNo, Integer merchantNo, String outTradeNo,
-                                Integer payChannel, Integer payType, OrderStatus status,
-                                Long amount, Long refundAmount, String currency, String subject,
-                                String notifyUrl, String channelOrderNo,
-                                String errCode, String errMsg, LocalDateTime expireTime,
-                                LocalDateTime payTime, LocalDateTime closeTime,
-                                LocalDateTime createdAt, LocalDateTime updatedAt) {
-        OrderDo order = new OrderDo();
-        order.id = id;
-        order.orderNo = orderNo;
-        order.merchantNo = merchantNo;
-        order.outTradeNo = outTradeNo;
-        order.payChannel = payChannel;
-        order.payType = payType;
-        order.status = status;
-        order.amount = amount;
-        order.refundAmount = refundAmount;
-        order.currency = currency;
-        order.subject = subject;
-        order.notifyUrl = notifyUrl;
-        order.channelOrderNo = channelOrderNo;
-        order.errCode = errCode;
-        order.errMsg = errMsg;
-        order.expireTime = expireTime;
-        order.payTime = payTime;
-        order.closeTime = closeTime;
-        order.createdAt = createdAt;
-        order.updatedAt = updatedAt;
-        return order;
-    }
-
-    /**
-     * 仅供仓储实现回填持久化主键（insert 后 MyBatis-Plus 回填），业务代码不得调用。
-     */
-    public void assignId(Long id) {
-        this.id = id;
-    }
-
-    public boolean isFinal() {
-        return status != null && status.isFinal();
-    }
-
-    // ==================== getter（无 setter） ====================
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getOrderNo() {
-        return orderNo;
-    }
-
-    public Integer getMerchantNo() {
-        return merchantNo;
-    }
-
-    public String getOutTradeNo() {
-        return outTradeNo;
-    }
-
-    public Integer getPayChannel() {
-        return payChannel;
-    }
-
-    public Integer getPayType() {
-        return payType;
-    }
-
-    public OrderStatus getStatus() {
-        return status;
-    }
-
-    public Long getAmount() {
-        return amount;
-    }
-
-    public Long getRefundAmount() {
-        return refundAmount;
-    }
-
-    public String getCurrency() {
-        return currency;
-    }
-
-    public String getSubject() {
-        return subject;
-    }
-
-    public String getNotifyUrl() {
-        return notifyUrl;
-    }
-
-    public String getChannelOrderNo() {
-        return channelOrderNo;
-    }
-
-    public String getErrCode() {
-        return errCode;
-    }
-
-    public String getErrMsg() {
-        return errMsg;
-    }
-
-    public LocalDateTime getExpireTime() {
-        return expireTime;
-    }
-
-    public LocalDateTime getPayTime() {
-        return payTime;
-    }
-
-    public LocalDateTime getCloseTime() {
-        return closeTime;
-    }
-
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
-    }
 }

@@ -17,6 +17,7 @@ import com.onepay.order.app.OrderAdminAppService;
 import com.onepay.order.app.model.OrderPageQuery;
 import com.onepay.order.domain.enums.OrderStatus;
 import com.onepay.order.domain.model.OrderDo;
+import com.onepay.order.support.OrderDoFixture;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,7 +46,7 @@ class OrderAdminControllerTest {
     }
 
     private OrderDo savedOrder(int status) {
-        return OrderDo.restore(1L, "P20260101000000123456", 202610251, "OUT-1", 1, 2,
+        return OrderDoFixture.restore(1L, "P20260101000000123456", 202610251, "OUT-1", 1, 2,
                 OrderStatus.fromCode(status), 100L, 0L, "CNY", "测试商品",
                 "https://notify.example.com", "", "", "",
                 null, null, null,
