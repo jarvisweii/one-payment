@@ -3,10 +3,15 @@ package com.onepay.merchant.domain.service.impl;
 import com.onepay.common.exception.BusinessException;
 import com.onepay.common.exception.CommonErrorCode;
 import com.onepay.common.page.PageResult;
+import com.onepay.common.util.OrderNoGenerator;
+import com.onepay.merchant.domain.enums.MerchantChangeStatus;
+import com.onepay.merchant.domain.enums.MerchantChangeType;
 import com.onepay.merchant.domain.enums.MerchantErrorCode;
 import com.onepay.merchant.domain.enums.MerchantStatus;
+import com.onepay.merchant.domain.model.MerchantChangeRequestDo;
 import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
+import com.onepay.merchant.domain.repository.MerchantChangeRequestRepository;
 import com.onepay.merchant.domain.repository.MerchantPageQuery;
 import com.onepay.merchant.domain.repository.MerchantRepository;
 import com.onepay.merchant.domain.service.MerchantService;
@@ -22,10 +27,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
- * 商户领域服务实现：承载商户全部业务规则（字段校验、默认值、状态迁移、编号与密钥生成），
- * 领域对象为数据载体（{@link MerchantDo}），本层负责读写编排。
- * <p>本类是 domain 层唯一的 Spring 豁免点（@Service 注册、注入领域仓储接口）；
- * 其余 domain 代码保持纯 Java。</p>
+ * 商户领域服务实现：承载商户全部业务规则（变更内容校验、商户编号生成、
+ * 变更流水审核与生效编排、密钥对生成）与读写编排。
+ * <p>写流程：创建 / 更新先落 t_merchant_change_request（待审核），
+ * 审核通过后再生效到 t_merchant。本类是 domain 层唯一的 Spring 豁免点。</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -34,53 +39,114 @@ public class MerchantServiceImpl implements MerchantService {
     private static final String DEFAULT_AUDIT_BY = "admin";
 
     private final MerchantRepository merchantRepository;
+    private final MerchantChangeRequestRepository changeRequestRepository;
+
+    // ==================== 变更流水：提交 ====================
 
     @Override
-    public MerchantDo register(MerchantDo merchant) {
-        validateRequiredFields(merchant);
-        merchant.setMerchantNo(generateMerchantNo());
-        merchant.setStatus(MerchantStatus.WAIT_AUDIT);
-        normalizeOptionalFields(merchant);
-        merchantRepository.save(merchant);
-        return merchant;
+    public MerchantChangeRequestDo submitCreate(MerchantChangeRequestDo request) {
+        validateChangeContent(request);
+        request.setRequestNo(OrderNoGenerator.generate(OrderNoGenerator.PREFIX_MERCHANT_CHANGE));
+        request.setChangeType(MerchantChangeType.CREATE);
+        request.setStatus(MerchantChangeStatus.PENDING);
+        normalizeChangeContent(request);
+        changeRequestRepository.save(request);
+        return request;
     }
 
     @Override
-    public MerchantDo update(MerchantDo input) {
-        MerchantDo merchant = requireByMerchantNo(input.getMerchantNo());
-        validateRequiredFields(input);
-        merchant.setName(input.getName());
-        merchant.setContact(input.getContact());
-        merchant.setPhone(input.getPhone());
-        merchant.setEmail(input.getEmail() == null ? "" : input.getEmail());
-        merchant.setFeeRate(input.getFeeRate());
-        merchant.setRemark(input.getRemark() == null ? "" : input.getRemark());
-        merchantRepository.update(merchant);
-        return merchant;
+    public MerchantChangeRequestDo submitUpdate(MerchantChangeRequestDo request) {
+        validateChangeContent(request);
+        requireByMerchantNo(request.getMerchantNo());
+        if (changeRequestRepository.existsPendingByMerchantNo(request.getMerchantNo())) {
+            throw new BusinessException(MerchantErrorCode.MERCHANT_PENDING_CHANGE_EXISTS);
+        }
+        request.setRequestNo(OrderNoGenerator.generate(OrderNoGenerator.PREFIX_MERCHANT_CHANGE));
+        request.setChangeType(MerchantChangeType.UPDATE);
+        request.setStatus(MerchantChangeStatus.PENDING);
+        normalizeChangeContent(request);
+        changeRequestRepository.save(request);
+        return request;
     }
 
+    // ==================== 变更流水：审核与生效 ====================
+
     @Override
-    public MerchantDo audit(MerchantDo input) {
-        MerchantDo merchant = requireByMerchantNo(input.getMerchantNo());
-        MerchantStatus target = input.getStatus();
-        if (target != MerchantStatus.ENABLED && target != MerchantStatus.REJECTED) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "审核结果非法: " + target);
+    public MerchantChangeRequestDo auditChange(String requestNo, boolean approved,
+                                               String auditBy, String auditRemark) {
+        MerchantChangeRequestDo request = requireChangeRequest(requestNo);
+        if (request.getStatus() != MerchantChangeStatus.PENDING) {
+            throw new BusinessException(MerchantErrorCode.MERCHANT_CHANGE_STATUS_ERROR);
         }
-        if (!merchant.getStatus().canAudit()) {
-            throw new BusinessException(MerchantErrorCode.MERCHANT_STATUS_ERROR,
-                    "当前状态不允许审核: " + merchant.getStatus().getDesc());
+        request.setAuditBy(auditBy == null ? DEFAULT_AUDIT_BY : auditBy);
+        request.setAuditTime(LocalDateTime.now());
+        request.setAuditRemark(auditRemark == null ? "" : auditRemark);
+        if (approved) {
+            applyChange(request);
+            request.setStatus(MerchantChangeStatus.APPROVED);
+        } else {
+            request.setStatus(MerchantChangeStatus.REJECTED);
         }
-        merchant.setStatus(target);
-        merchant.setAuditTime(LocalDateTime.now());
-        merchant.setAuditBy(input.getAuditBy() == null ? DEFAULT_AUDIT_BY : input.getAuditBy());
-        merchantRepository.update(merchant);
-        if (target == MerchantStatus.ENABLED) {
-            // 商户对 + 平台对同事务落库：审核通过与密钥生成原子
+        changeRequestRepository.update(request);
+        return request;
+    }
+
+    /**
+     * 审核通过后生效变更：创建 = 登记商户（生成编号 + 落库 + 密钥对）；
+     * 更新 = 将变更内容应用到已存在商户。
+     */
+    private void applyChange(MerchantChangeRequestDo request) {
+        if (request.getChangeType() == MerchantChangeType.CREATE) {
+            MerchantDo merchant = toMerchantDo(request);
+            merchant.setMerchantNo(generateMerchantNo());
+            merchant.setStatus(MerchantStatus.ENABLED);
+            merchantRepository.save(merchant);
+            request.setMerchantNo(merchant.getMerchantNo());
+            // 商户对 + 平台对同事务落库：创建生效与密钥生成原子
             saveKeyPair(merchant.getMerchantNo(), MerchantKeyPairDo.TYPE_MERCHANT);
             saveKeyPair(merchant.getMerchantNo(), MerchantKeyPairDo.TYPE_PLATFORM);
+            return;
         }
+        // 更新：将变更内容应用到已存在商户
+        MerchantDo merchant = requireByMerchantNo(request.getMerchantNo());
+        merchant.setName(request.getName());
+        merchant.setContact(request.getContact());
+        merchant.setPhone(request.getPhone());
+        merchant.setEmail(request.getEmail());
+        merchant.setFeeRate(request.getFeeRate());
+        merchant.setRemark(request.getRemark());
+        merchantRepository.update(merchant);
+    }
+
+    /**
+     * 变更内容 → 商户领域对象（创建场景）。
+     */
+    private MerchantDo toMerchantDo(MerchantChangeRequestDo request) {
+        MerchantDo merchant = new MerchantDo();
+        merchant.setName(request.getName());
+        merchant.setContact(request.getContact());
+        merchant.setPhone(request.getPhone());
+        merchant.setEmail(request.getEmail());
+        merchant.setFeeRate(request.getFeeRate());
+        merchant.setRemark(request.getRemark());
         return merchant;
     }
+
+    // ==================== 变更流水：查询 ====================
+
+    @Override
+    public MerchantChangeRequestDo requireChangeRequest(String requestNo) {
+        return changeRequestRepository.findByRequestNo(requestNo)
+                .orElseThrow(() -> new BusinessException(MerchantErrorCode.MERCHANT_CHANGE_REQUEST_NOT_FOUND));
+    }
+
+    @Override
+    public PageResult<MerchantChangeRequestDo> changeRequests(int page, int size,
+                                                              MerchantChangeStatus status) {
+        return changeRequestRepository.page(page, size, status);
+    }
+
+    // ==================== 商户：启停 / 查询 / 密钥 ====================
 
     @Override
     public MerchantDo toggleStatus(MerchantDo input) {
@@ -127,21 +193,23 @@ public class MerchantServiceImpl implements MerchantService {
         return merchantRepository.page(page, size, query);
     }
 
+    // ==================== 私有：校验 / 归一化 / 生成 ====================
+
     /**
-     * 创建 / 编辑共用的必填校验（费率区间、名称、联系人、电话）。
+     * 变更内容校验（创建 / 更新共用）：名称、联系人、电话必填，费率区间。
      */
-    private void validateRequiredFields(MerchantDo merchant) {
-        if (merchant.getName() == null || merchant.getName().isBlank()) {
+    private void validateChangeContent(MerchantChangeRequestDo request) {
+        if (request.getName() == null || request.getName().isBlank()) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "商户名称不能为空");
         }
-        if (merchant.getContact() == null || merchant.getContact().isBlank()) {
+        if (request.getContact() == null || request.getContact().isBlank()) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "联系人不能为空");
         }
-        if (merchant.getPhone() == null || merchant.getPhone().isBlank()) {
+        if (request.getPhone() == null || request.getPhone().isBlank()) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "联系电话不能为空");
         }
-        if (merchant.getFeeRate() == null || merchant.getFeeRate() < 0
-                || merchant.getFeeRate() > MerchantDo.MAX_FEE_RATE) {
+        if (request.getFeeRate() == null || request.getFeeRate() < 0
+                || request.getFeeRate() > MerchantDo.MAX_FEE_RATE) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "费率必须在0-10000万分比之间");
         }
     }
@@ -149,9 +217,9 @@ public class MerchantServiceImpl implements MerchantService {
     /**
      * 可空字段归一化：email / remark 缺省为空串。
      */
-    private void normalizeOptionalFields(MerchantDo merchant) {
-        merchant.setEmail(merchant.getEmail() == null ? "" : merchant.getEmail());
-        merchant.setRemark(merchant.getRemark() == null ? "" : merchant.getRemark());
+    private void normalizeChangeContent(MerchantChangeRequestDo request) {
+        request.setEmail(request.getEmail() == null ? "" : request.getEmail());
+        request.setRemark(request.getRemark() == null ? "" : request.getRemark());
     }
 
     /**

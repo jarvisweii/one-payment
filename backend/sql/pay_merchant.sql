@@ -27,6 +27,34 @@ CREATE TABLE `t_merchant` (
   KEY `idx_status_created` (`status`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='聚合支付-商户表';
 
+-- 商户变更流水：创建 / 更新先落流水（待审核），审核通过后再生效到 t_merchant；
+-- merchant_no 在「创建」类型下为 NULL（审核通过时才生成商户编号），「更新」类型下为目标商户。
+-- change content 为变更内容快照（创建 = 初始资料，更新 = 待更新字段）。
+
+CREATE TABLE `t_merchant_change_request` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `request_no` VARCHAR(50) NOT NULL DEFAULT '' COMMENT '变更流水号，平台生成，全局唯一',
+  `merchant_no` INT NULL DEFAULT NULL COMMENT '商户编号：更新时为目标商户；创建时为空（审核通过时生成）',
+  `change_type` TINYINT NOT NULL DEFAULT 1 COMMENT '变更类型：1-创建 2-更新',
+  `name` VARCHAR(128) NOT NULL DEFAULT '' COMMENT '商户名称（变更内容快照）',
+  `contact` VARCHAR(64) NOT NULL DEFAULT '' COMMENT '联系人（变更内容快照）',
+  `phone` VARCHAR(32) NOT NULL DEFAULT '' COMMENT '联系电话（变更内容快照）',
+  `email` VARCHAR(128) NOT NULL DEFAULT '' COMMENT '联系邮箱（变更内容快照）',
+  `fee_rate` INT NOT NULL DEFAULT 0 COMMENT '费率，万分比（60=0.6%）（变更内容快照）',
+  `remark` VARCHAR(256) NOT NULL DEFAULT '' COMMENT '备注（变更内容快照）',
+  `status` TINYINT NOT NULL DEFAULT 0 COMMENT '审核状态：0-待审核 1-已通过 2-已拒绝',
+  `audit_by` VARCHAR(64) NOT NULL DEFAULT '' COMMENT '审核人',
+  `audit_time` DATETIME NULL DEFAULT NULL COMMENT '审核时间',
+  `audit_remark` VARCHAR(256) NOT NULL DEFAULT '' COMMENT '审核备注（拒绝原因等）',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted_at` DATETIME NULL DEFAULT NULL COMMENT '删除时间，NULL表示未删除',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_request_no` (`request_no`),
+  KEY `idx_status_created` (`status`, `created_at`),
+  KEY `idx_merchant_no` (`merchant_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='聚合支付-商户变更流水表';
+
 -- 商户密钥对：审核通过后平台为商户生成 RSA 2048 密钥对（商户对 + 平台对各一行，uk_merchant_no + type 唯一定位）。
 -- 存储选型（定案）：密钥存 DB 行而非文件——备份/审计与商户生命周期一致，文件易腐烂且易泄漏；
 -- 下载端点按存储值即时生成文件。public_key 为 Base64（X.509），private_key 为 Base64（PKCS#8），

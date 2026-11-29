@@ -5,14 +5,18 @@ import com.onepay.common.exception.CommonErrorCode;
 import com.onepay.common.page.Page;
 import com.onepay.common.response.ApiResponse;
 import com.onepay.common.response.PageResponse;
+import com.onepay.merchant.adapter.converter.MerchantChangeRequestVoConverter;
 import com.onepay.merchant.adapter.converter.MerchantDtoConverter;
 import com.onepay.merchant.adapter.converter.MerchantVoConverter;
-import com.onepay.merchant.adapter.dto.MerchantAuditReqDto;
+import com.onepay.merchant.adapter.dto.MerchantChangeAuditReqDto;
+import com.onepay.merchant.adapter.dto.MerchantChangePageQueryDto;
 import com.onepay.merchant.adapter.dto.MerchantCreateReqDto;
 import com.onepay.merchant.adapter.dto.MerchantPageQueryDto;
 import com.onepay.merchant.adapter.dto.MerchantUpdateReqDto;
+import com.onepay.merchant.adapter.vo.MerchantChangeRequestVo;
 import com.onepay.merchant.adapter.vo.MerchantVo;
 import com.onepay.merchant.app.MerchantAdminAppService;
+import com.onepay.merchant.domain.enums.MerchantChangeStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -32,7 +36,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 商户管理端控制器（adapter 接入适配层）：只做参数绑定 / 校验、Dto→Cmd 转换、
  * 调用 app 层与 Do→Vo 视图组装，不写业务规则。
- * <p>管理端 URL 约定：统一为 {@code /api/v1/admin/XXX}，定位键为业务号 merchantNo。</p>
+ * <p>创建 / 更新走审核流：先落变更流水（待审核），审核通过后再生效到 t_merchant；
+ * 管理端 URL 约定：统一为 {@code /api/v1/admin/XXX}，定位键为业务号（merchantNo / requestNo）。</p>
  */
 @Tag(name = "商户管理")
 @RestController
@@ -43,9 +48,10 @@ public class MerchantAdminController {
     private final MerchantAdminAppService merchantAdminAppService;
     private final MerchantDtoConverter dtoConverter;
     private final MerchantVoConverter voConverter;
+    private final MerchantChangeRequestVoConverter changeRequestVoConverter;
 
     /**
-     * 分页查询商户（管理端）。
+     * 分页查询商户（已生效数据）。
      */
     @Operation(summary = "分页查询商户")
     @GetMapping
@@ -56,38 +62,66 @@ public class MerchantAdminController {
     }
 
     /**
-     * 新增商户：status=0 待审核，merchant_no 由平台生成。
+     * 提交创建申请：落待审核变更流水（审核通过后登记商户并生成编号）。
      */
-    @Operation(summary = "新增商户")
+    @Operation(summary = "提交创建商户申请")
     @PostMapping
-    public ApiResponse<MerchantVo> create(@Valid @RequestBody MerchantCreateReqDto request) {
-        return ApiResponse.success(voConverter.toVo(merchantAdminAppService.create(dtoConverter.toCmd(request))));
+    public ApiResponse<MerchantChangeRequestVo> create(@Valid @RequestBody MerchantCreateReqDto request) {
+        return ApiResponse.success(
+                changeRequestVoConverter.toVo(merchantAdminAppService.create(dtoConverter.toCmd(request))));
     }
 
     /**
-     * 编辑商户基础信息（status 不可经此端点修改）。
+     * 提交更新申请：落待审核变更流水（审核通过后更新商户资料）。
      */
-    @Operation(summary = "编辑商户")
+    @Operation(summary = "提交更新商户申请")
     @PutMapping("/{merchantNo}")
-    public ApiResponse<MerchantVo> update(@PathVariable(name = "merchantNo") Integer merchantNo,
-                                          @Valid @RequestBody MerchantUpdateReqDto request) {
-        return ApiResponse.success(
-                voConverter.toVo(merchantAdminAppService.update(dtoConverter.toCmd(request, merchantNo))));
+    public ApiResponse<MerchantChangeRequestVo> update(
+            @PathVariable(name = "merchantNo") Integer merchantNo,
+            @Valid @RequestBody MerchantUpdateReqDto request) {
+        return ApiResponse.success(changeRequestVoConverter.toVo(
+                merchantAdminAppService.update(dtoConverter.toCmd(request, merchantNo))));
     }
 
     /**
-     * 审核：仅待审核状态可执行；通过 → 启用并生成两对密钥，拒绝 → 审核拒绝。
+     * 分页查询变更流水（status 可空）。
      */
-    @Operation(summary = "审核商户")
-    @PostMapping("/{merchantNo}/audit")
-    public ApiResponse<MerchantVo> audit(@PathVariable(name = "merchantNo") Integer merchantNo,
-                                         @Valid @RequestBody MerchantAuditReqDto request) {
-        return ApiResponse.success(
-                voConverter.toVo(merchantAdminAppService.audit(dtoConverter.toCmd(request, merchantNo))));
+    @Operation(summary = "分页查询商户变更流水")
+    @GetMapping("/change-requests")
+    public PageResponse<MerchantChangeRequestVo> changeRequests(
+            @Valid MerchantChangePageQueryDto request) {
+        var result = merchantAdminAppService.changeRequests(request.getPage(), request.getSize(),
+                request.getStatus() == null ? null : MerchantChangeStatus.fromCode(request.getStatus()));
+        var list = result.records().stream().map(changeRequestVoConverter::toVo).toList();
+        return PageResponse.of(Page.of(request.getPage(), request.getSize(), result.total(), list));
     }
 
     /**
-     * 启用 / 禁用切换：仅启用↔禁用。
+     * 变更流水详情。
+     */
+    @Operation(summary = "商户变更流水详情")
+    @GetMapping("/change-requests/{requestNo}")
+    public ApiResponse<MerchantChangeRequestVo> changeRequestDetail(
+            @PathVariable(name = "requestNo") String requestNo) {
+        return ApiResponse.success(
+                changeRequestVoConverter.toVo(merchantAdminAppService.changeRequestDetail(requestNo)));
+    }
+
+    /**
+     * 审核变更流水：通过则生效变更（创建 = 登记商户；更新 = 更新资料），拒绝则仅落审核结果。
+     */
+    @Operation(summary = "审核商户变更流水")
+    @PostMapping("/change-requests/{requestNo}/audit")
+    public ApiResponse<MerchantChangeRequestVo> auditChange(
+            @PathVariable(name = "requestNo") String requestNo,
+            @Valid @RequestBody MerchantChangeAuditReqDto request) {
+        var cmd = new com.onepay.merchant.app.model.MerchantChangeAuditCmd(
+                requestNo, Boolean.TRUE.equals(request.getApproved()), request.getAuditRemark());
+        return ApiResponse.success(changeRequestVoConverter.toVo(merchantAdminAppService.auditChange(cmd)));
+    }
+
+    /**
+     * 启用 / 禁用切换：仅启用↔禁用（不走审核流，直接生效）。
      */
     @Operation(summary = "启用 / 禁用商户")
     @PostMapping("/{merchantNo}/toggle-status")

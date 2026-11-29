@@ -1,6 +1,9 @@
 package com.onepay.merchant.api;
 
-import com.onepay.merchant.api.dto.MerchantAuditDto;
+import com.onepay.merchant.api.dto.MerchantChangeAuditDto;
+import com.onepay.merchant.api.dto.MerchantChangePageQueryDto;
+import com.onepay.merchant.api.dto.MerchantChangePageRespDto;
+import com.onepay.merchant.api.dto.MerchantChangeRequestDto;
 import com.onepay.merchant.api.dto.MerchantCreateDto;
 import com.onepay.merchant.api.dto.MerchantPageQueryDto;
 import com.onepay.merchant.api.dto.MerchantPageRespDto;
@@ -8,43 +11,45 @@ import com.onepay.merchant.api.dto.MerchantRespDto;
 import com.onepay.merchant.api.dto.MerchantUpdateDto;
 
 /**
- * 商户对外服务契约（Dubbo 接口）：商户全生命周期（新增 / 编辑 / 审核 / 启停 / 查询）。
- * <p>由 pay-merchant-service 的 {@code adapter/rpc} 以 {@code @DubboService} 实现
- * （Dubbo 依赖与注册中心选型定案后接入）；消费方仅依赖本模块，不得依赖
- * pay-merchant-service。</p>
- * <p>契约演进只加不删；参数校验由服务侧承载，本模块仅承载传输结构。
- * 私钥内容不进本契约（仅经管理端 HTTP 下载端点获取），detail 返回的密钥摘要仅含公钥。</p>
+ * 商户对外服务契约（Dubbo 接口）：商户全生命周期。
+ * <p>创建 / 更新走审核流：先落变更流水（待审核），审核通过后再生效到 t_merchant；
+ * 由 pay-merchant-service 的 {@code adapter/rpc} 以 {@code @DubboService} 实现。
+ * 契约演进只加不删；私钥内容不进本契约。</p>
  */
 public interface MerchantApi {
 
     /**
-     * 分页查询商户：name 模糊、status 精确、createdAt 区间闭，创建时间倒序。
+     * 分页查询商户（已生效数据）。
      */
     MerchantPageRespDto page(MerchantPageQueryDto query);
 
     /**
-     * 新增商户：status 置 0-待审核，merchantNo 由服务端生成。
+     * 提交创建申请：落待审核变更流水（审核通过后登记商户并生成编号）。
      */
-    MerchantRespDto create(MerchantCreateDto request);
+    MerchantChangeRequestDto create(MerchantCreateDto request);
 
     /**
-     * 编辑基础信息（name / contact / phone / email / feeRate / remark）；status 不可经此修改。
+     * 提交更新申请：落待审核变更流水（审核通过后更新商户资料）。
      */
-    MerchantRespDto update(MerchantUpdateDto request);
+    MerchantChangeRequestDto update(MerchantUpdateDto request);
 
     /**
-     * 审核：仅待审核状态可执行（重复审核抛 2002）。
-     * 通过 → 启用并在同一事务内生成商户对 + 平台对两对密钥；拒绝 → 审核拒绝。
+     * 审核变更流水：通过则生效变更，拒绝则仅落审核结果。
      */
-    MerchantRespDto audit(MerchantAuditDto request);
+    MerchantChangeRequestDto auditChange(MerchantChangeAuditDto request);
 
     /**
-     * 启用 / 禁用切换：仅启用↔禁用（待审核 / 审核拒绝抛 2002）。
+     * 分页查询变更流水。
      */
-    MerchantRespDto toggleStatus(Long id);
+    MerchantChangePageRespDto changeRequests(MerchantChangePageQueryDto query);
+
+    /**
+     * 启用 / 禁用切换：仅启用↔禁用（不走审核流，直接生效）。
+     */
+    MerchantRespDto toggleStatus(Integer merchantNo);
 
     /**
      * 商户详情：含密钥对摘要（仅公钥与是否有私钥标记，绝无私钥）。
      */
-    MerchantRespDto detail(Long id);
+    MerchantRespDto detail(Integer merchantNo);
 }

@@ -6,7 +6,7 @@ import java.time.format.DateTimeFormatter;
 
 /**
  * 平台业务单号工具类：前缀 + yyyyMMddHHmmss + 6位随机数字。
- * <p>订单前缀 P（总长 21），代付订单前缀 T（同构 21 位），退款订单前缀 R（同构 21 位）。</p>
+ * <p>订单前缀 P（总长 21），代付订单前缀 T（同构 21 位），退款订单前缀 R（同构 21 位），商户变更流水前缀 C（同构 21 位）。</p>
  */
 public final class OrderNoGenerator {
 
@@ -24,6 +24,11 @@ public final class OrderNoGenerator {
      * 退款订单单号前缀
      */
     public static final String PREFIX_REFUND = "R";
+
+    /**
+     * 商户变更流水单号前缀
+     */
+    public static final String PREFIX_MERCHANT_CHANGE = "C";
 
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
     private static final SecureRandom RANDOM = new SecureRandom();

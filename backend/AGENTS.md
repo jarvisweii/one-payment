@@ -44,7 +44,7 @@ backend/
 | 服务 | 端点 | 错误码段 | 鉴权 |
 |---|---|---|---|
 | pay-order-service | `POST /api/v1/orders`（创建）、`POST /api/v1/orders/batch`（批量）、`GET /api/v1/orders/{orderNo}`（单查）、`GET /api/v1/admin/orders`（管理端分页） | 3xxx | 未接入 |
-| pay-merchant-service | `/api/v1/admin/merchants`：GET 分页、POST 创建、PUT `/{merchantNo}`、POST `/{merchantNo}/audit`（审核）、POST `/{merchantNo}/toggle-status`、GET `/{merchantNo}`、GET `/{merchantNo}/keys/{type}/download`（密钥下载） | 2xxx | 未接入 |
+| pay-merchant-service | `/api/v1/admin/merchants`：GET 分页、POST 创建、PUT `/{merchantNo}`（更新申请）、POST `/change-requests/{requestNo}/audit`（变更审核）、GET `/change-requests`（流水分页）、GET `/change-requests/{requestNo}`（流水详情）、POST `/{merchantNo}/toggle-status`、GET `/{merchantNo}`、GET `/{merchantNo}/keys/{type}/download`（密钥下载） | 2xxx | 未接入 |
 | pay-user-service | `/api/v1/admin/users`：GET 分页、POST、PUT `/{username}`、POST `/{username}/toggle-status`、POST `/{username}/reset-password`；`/api/v1/admin/customer-users`：GET 分页、POST、PUT `/{userNo}`、POST `/{userNo}/toggle-status` | 7xxx | 未接入（密码 BCrypt 哈希，PasswordEncoder 已就位） |
 
 - 对外契约模块：`pay-merchant-api` 已建（MerchantApi + 契约 Dto，见 §4.3）；`pay-order-api` / `pay-user-api` 规划未建——Dubbo 接口 + DTO；前端 HTTP 契约仍留在 service 模块 adapter 层。
@@ -213,6 +213,7 @@ com.onepay.xxx/
   - 密钥类字段按 §7 平台侧加密后存储；明文密钥禁止进日志、响应 DTO 与异常消息。
   - 审核 / 启停等状态迁移走 `Merchant` 行为方法，禁止直改 status。
   - `merchant_no` 是全局商户标识（订单等域以其为隔离键），语义与生成规则改动需用户拍板。
+- **创建 / 更新必须走审核流**：先落变更流水表 `t_merchant_change_request`（待审核），审核通过后由领域服务生效到 `t_merchant`（创建 = 登记商户并生成编号 + 密钥对；更新 = 应用变更内容）；同一商户同时只允许一条待审核流水（重复提交 2006）。变更流水号 C 前缀，错误码 2004-2006。
 
 ### 6.5 pay-user-service — 用户服务
 

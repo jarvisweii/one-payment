@@ -3,20 +3,22 @@ package com.onepay.merchant.app.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.onepay.common.exception.BusinessException;
+import com.onepay.common.exception.CommonErrorCode;
 import com.onepay.common.page.PageResult;
 import com.onepay.merchant.app.converter.MerchantCmdConverter;
 import com.onepay.merchant.app.converter.MerchantCmdConverterImpl;
-import com.onepay.merchant.app.model.MerchantAuditCmd;
+import com.onepay.merchant.app.model.MerchantChangeAuditCmd;
 import com.onepay.merchant.app.model.MerchantCreateCmd;
 import com.onepay.merchant.app.model.MerchantPageQuery;
 import com.onepay.merchant.app.model.MerchantUpdateCmd;
-import com.onepay.merchant.domain.enums.MerchantErrorCode;
+import com.onepay.merchant.domain.enums.MerchantChangeStatus;
+import com.onepay.merchant.domain.enums.MerchantChangeType;
 import com.onepay.merchant.domain.enums.MerchantStatus;
+import com.onepay.merchant.domain.model.MerchantChangeRequestDo;
 import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
 import com.onepay.merchant.domain.service.MerchantService;
@@ -30,8 +32,8 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * 商户管理端应用服务测试（app 层）：验证 Cmd → Do 转换（converter）与领域服务委托。
- * 业务规则（校验 / 状态迁移）由领域服务测试覆盖。
+ * 商户管理端应用服务测试（app 层）：验证 Cmd → 变更流水 Do 转换（converter）与领域服务委托。
+ * 业务规则（校验 / 生效编排 / 密钥生成）由领域服务测试覆盖。
  */
 @ExtendWith(MockitoExtension.class)
 class MerchantAdminAppServiceImplTest {
@@ -40,7 +42,7 @@ class MerchantAdminAppServiceImplTest {
     private MerchantService merchantService;
 
     /**
-     * converter 为纯映射逻辑，用真实实例（Spy）而非 Mock：断言覆盖转换结果语义
+     * converter 为纯映射逻辑，用真实实例（Spy）而非 Mock
      */
     @Spy
     private MerchantCmdConverter cmdConverter = new MerchantCmdConverterImpl();
@@ -56,77 +58,107 @@ class MerchantAdminAppServiceImplTest {
         return merchant;
     }
 
-    // ==================== create / update / audit ====================
+    private MerchantChangeRequestDo pendingRequest(String requestNo) {
+        MerchantChangeRequestDo request = new MerchantChangeRequestDo();
+        request.setRequestNo(requestNo);
+        request.setName("测试商户");
+        request.setStatus(MerchantChangeStatus.PENDING);
+        return request;
+    }
+
+    // ==================== create / update ====================
 
     @Test
-    void createShouldConvertCmdAndRegister() {
-        when(merchantService.register(any(MerchantDo.class))).thenAnswer(inv -> inv.getArgument(0));
+    void createShouldConvertCmdToChangeRequestAndSubmit() {
+        when(merchantService.submitCreate(any(MerchantChangeRequestDo.class)))
+                .thenAnswer(inv -> {
+                    MerchantChangeRequestDo request = inv.getArgument(0);
+                    request.setRequestNo("C20260101000000123456");
+                    return request;
+                });
 
-        service.create(new MerchantCreateCmd("测试商户", "张三", "13800000000", "a@b.com", 60, ""));
+        var result = service.create(new MerchantCreateCmd(
+                "测试商户", "张三", "13800000000", "a@b.com", 60, ""));
 
-        ArgumentCaptor<MerchantDo> captor = ArgumentCaptor.forClass(MerchantDo.class);
-        verify(merchantService).register(captor.capture());
-        MerchantDo draft = captor.getValue();
+        ArgumentCaptor<MerchantChangeRequestDo> captor =
+                ArgumentCaptor.forClass(MerchantChangeRequestDo.class);
+        verify(merchantService).submitCreate(captor.capture());
+        MerchantChangeRequestDo draft = captor.getValue();
         assertThat(draft.getName()).isEqualTo("测试商户");
-        assertThat(draft.getContact()).isEqualTo("张三");
-        assertThat(draft.getFeeRate()).isEqualTo(60);
-        // 编号与状态由领域服务赋值
-        assertThat(draft.getMerchantNo()).isNull();
+        assertThat(draft.getChangeType()).isEqualTo(MerchantChangeType.CREATE);
+        assertThat(draft.getStatus()).isNull(); // 状态由领域服务赋值
+        assertThat(result.getRequestNo()).isEqualTo("C20260101000000123456");
     }
 
     @Test
-    void updateShouldConvertCmdAndDelegate() {
-        when(merchantService.update(any(MerchantDo.class))).thenAnswer(inv -> inv.getArgument(0));
+    void updateShouldConvertCmdToChangeRequestWithMerchantNoAndSubmit() {
+        when(merchantService.submitUpdate(any(MerchantChangeRequestDo.class)))
+                .thenAnswer(inv -> {
+                    MerchantChangeRequestDo request = inv.getArgument(0);
+                    request.setRequestNo("C20260101000000123457");
+                    return request;
+                });
 
-        service.update(new MerchantUpdateCmd(202610251, "新名称", "李四", "13900000000", "new@b.com", 100, "改"));
+        service.update(new MerchantUpdateCmd(202610251, "新名称", "李四",
+                "13900000000", "new@b.com", 100, "改"));
 
-        ArgumentCaptor<MerchantDo> captor = ArgumentCaptor.forClass(MerchantDo.class);
-        verify(merchantService).update(captor.capture());
-        MerchantDo input = captor.getValue();
-        assertThat(input.getMerchantNo()).isEqualTo(202610251);
-        assertThat(input.getName()).isEqualTo("新名称");
+        ArgumentCaptor<MerchantChangeRequestDo> captor =
+                ArgumentCaptor.forClass(MerchantChangeRequestDo.class);
+        verify(merchantService).submitUpdate(captor.capture());
+        MerchantChangeRequestDo draft = captor.getValue();
+        assertThat(draft.getMerchantNo()).isEqualTo(202610251);
+        assertThat(draft.getName()).isEqualTo("新名称");
+        assertThat(draft.getChangeType()).isEqualTo(MerchantChangeType.UPDATE);
     }
 
     @Test
-    void auditApprovedShouldMapToEnabledAndDelegate() {
-        when(merchantService.audit(any(MerchantDo.class))).thenAnswer(inv -> {
-            MerchantDo input = inv.getArgument(0);
-            input.setStatus(MerchantStatus.ENABLED);
-            return input;
-        });
+    void createShouldPropagateParamErrorFromDomainService() {
+        when(merchantService.submitCreate(any(MerchantChangeRequestDo.class)))
+                .thenThrow(new BusinessException(CommonErrorCode.PARAM_ERROR, "商户名称不能为空"));
 
-        service.audit(new MerchantAuditCmd(202610251, true, null));
-
-        ArgumentCaptor<MerchantDo> captor = ArgumentCaptor.forClass(MerchantDo.class);
-        verify(merchantService).audit(captor.capture());
-        assertThat(captor.getValue().getMerchantNo()).isEqualTo(202610251);
-        assertThat(captor.getValue().getStatus()).isEqualTo(MerchantStatus.ENABLED);
-    }
-
-    @Test
-    void auditRejectedShouldMapToRejectedAndDelegate() {
-        when(merchantService.audit(any(MerchantDo.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        service.audit(new MerchantAuditCmd(202610251, false, "资料不全"));
-
-        ArgumentCaptor<MerchantDo> captor = ArgumentCaptor.forClass(MerchantDo.class);
-        verify(merchantService).audit(captor.capture());
-        assertThat(captor.getValue().getStatus()).isEqualTo(MerchantStatus.REJECTED);
-    }
-
-    @Test
-    void updateShouldPropagate2001FromDomainService() {
-        when(merchantService.update(any(MerchantDo.class)))
-                .thenThrow(new BusinessException(MerchantErrorCode.MERCHANT_NOT_FOUND));
-
-        assertThatThrownBy(() -> service.update(new MerchantUpdateCmd(
-                999999999, "新名称", "李四", "13900000000", "new@b.com", 100, "改")))
+        assertThatThrownBy(() -> service.create(new MerchantCreateCmd(
+                " ", "张三", "13800000000", "a@b.com", 60, "")))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(MerchantErrorCode.MERCHANT_NOT_FOUND);
+                .isEqualTo(CommonErrorCode.PARAM_ERROR);
     }
 
-    // ==================== toggle / detail / keys / page ====================
+    // ==================== auditChange ====================
+
+    @Test
+    void auditChangeShouldDelegateWithCmdFields() {
+        when(merchantService.auditChange("C20260101000000123456", true, "admin", "同意"))
+                .thenReturn(pendingRequest("C20260101000000123456"));
+
+        var result = service.auditChange(
+                new MerchantChangeAuditCmd("C20260101000000123456", true, "同意"));
+
+        assertThat(result.getRequestNo()).isEqualTo("C20260101000000123456");
+        verify(merchantService).auditChange("C20260101000000123456", true, "admin", "同意");
+    }
+
+    // ==================== changeRequests / detail / toggle / keys / page ====================
+
+    @Test
+    void changeRequestsShouldDelegateToDomainService() {
+        var status = MerchantChangeStatus.PENDING;
+        when(merchantService.changeRequests(1, 10, status))
+                .thenReturn(PageResult.of(1, List.of(pendingRequest("C20260101000000123456"))));
+
+        var result = service.changeRequests(1, 10, status);
+
+        assertThat(result.total()).isEqualTo(1);
+        verify(merchantService).changeRequests(1, 10, status);
+    }
+
+    @Test
+    void changeRequestDetailShouldDelegateToDomainService() {
+        when(merchantService.requireChangeRequest("C20260101000000123456"))
+                .thenReturn(pendingRequest("C20260101000000123456"));
+
+        assertThat(service.changeRequestDetail("C20260101000000123456").getRequestNo())
+                .isEqualTo("C20260101000000123456");
+    }
 
     @Test
     void toggleStatusShouldBuildDoWithMerchantNoAndDelegate() {
@@ -166,17 +198,5 @@ class MerchantAdminAppServiceImplTest {
 
         assertThat(result.total()).isEqualTo(1);
         verify(merchantService).page(2, 5, domainQuery);
-    }
-
-    @Test
-    void auditShouldNotBeCalledWhenDomainServiceRejectsTransition() {
-        when(merchantService.audit(any(MerchantDo.class)))
-                .thenThrow(new BusinessException(MerchantErrorCode.MERCHANT_STATUS_ERROR));
-
-        assertThatThrownBy(() -> service.audit(new MerchantAuditCmd(202610251, true, null)))
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(MerchantErrorCode.MERCHANT_STATUS_ERROR);
-        verify(merchantService, never()).register(any());
     }
 }
