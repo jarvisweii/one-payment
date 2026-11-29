@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 新增商户请求：status 由平台置 0 待审核；merchant_no/app_id 由平台生成。
+ * 新增商户请求：status 由平台置 0 待审核；merchant_no 由平台生成。
  * <p>DTO 仅承载 HTTP 契约；领域对象组装在 app 层委托领域工厂 {@code MerchantDo.create} 完成。</p>
  */
 @Schema(description = "新增商户请求")

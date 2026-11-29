@@ -62,12 +62,6 @@ public class MerchantRepositoryImpl implements MerchantRepository {
     }
 
     @Override
-    public boolean existsByAppId(String appId) {
-        return merchantMapper.selectCount(new LambdaQueryWrapper<MerchantPo>()
-                .eq(MerchantPo::getAppId, appId)) > 0;
-    }
-
-    @Override
     public PageResult<MerchantDo> page(long page, long size, MerchantPageQuery query) {
         LambdaQueryWrapper<MerchantPo> wrapper = new LambdaQueryWrapper<MerchantPo>()
                 .like(query.name() != null && !query.name().isBlank(),

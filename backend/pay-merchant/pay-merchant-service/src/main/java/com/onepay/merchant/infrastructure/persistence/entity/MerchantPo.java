@@ -51,11 +51,6 @@ public class MerchantPo {
     private Integer feeRate;
 
     /**
-     * 平台分配的应用ID（登录/签名主体）
-     */
-    private String appId;
-
-    /**
      * 商户状态：0-待审核 1-启用 2-禁用 3-审核拒绝
      */
     private Integer status;

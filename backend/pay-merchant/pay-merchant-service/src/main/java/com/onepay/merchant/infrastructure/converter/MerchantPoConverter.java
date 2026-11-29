@@ -52,7 +52,7 @@ public interface MerchantPoConverter {
         }
         return MerchantDo.restore(entity.getId(), entity.getMerchantNo(), entity.getName(),
                 entity.getContact(), entity.getPhone(), entity.getEmail(), entity.getFeeRate(),
-                entity.getAppId(), MerchantStatus.fromCode(entity.getStatus()), entity.getRemark(),
+                MerchantStatus.fromCode(entity.getStatus()), entity.getRemark(),
                 entity.getAuditTime(), entity.getAuditBy(),
                 entity.getCreatedAt(), entity.getUpdatedAt());
     }

@@ -8,7 +8,7 @@ import java.util.Optional;
 /**
  * 商户仓储接口（领域层持有，infrastructure 提供实现）：t_merchant 与 t_merchant_key_pair
  * 单表读写；出入参均为领域模型，持久化细节不泄漏。
- * <p>唯一键冲突（uk_merchant_no / uk_app_id）以 DuplicateKeyException 原样向上抛，
+ * <p>唯一键冲突（uk_merchant_no）以 DuplicateKeyException 原样向上抛，
  * 由调用方决定重试或报错语义。</p>
  */
 public interface MerchantRepository {
@@ -32,11 +32,6 @@ public interface MerchantRepository {
      * 按商户编号查询。
      */
     Optional<MerchantDo> findByMerchantNo(Integer merchantNo);
-
-    /**
-     * 判断 app_id 是否已存在（唯一键预检）。
-     */
-    boolean existsByAppId(String appId);
 
     /**
      * 分页查询商户：按 {@link MerchantPageQuery} 携带的常用列过滤（全部可空，

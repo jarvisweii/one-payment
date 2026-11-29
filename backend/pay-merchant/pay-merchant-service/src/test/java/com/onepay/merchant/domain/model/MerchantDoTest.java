@@ -18,7 +18,7 @@ class MerchantDoTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 25, 10, 0);
 
     private MerchantDo created() {
-        return MerchantDo.create(202610251, "app_1234567890",
+        return MerchantDo.create(202610251,
                 "测试商户", "张三", "13800000000", "a@b.com", 60, "");
     }
 
@@ -29,38 +29,35 @@ class MerchantDoTest {
         MerchantDo m = created();
         assertThat(m.getStatus()).isEqualTo(MerchantStatus.WAIT_AUDIT);
         assertThat(m.getMerchantNo()).isEqualTo(202610251);
-        assertThat(m.getAppId()).isEqualTo("app_1234567890");
         assertThat(m.getFeeRate()).isEqualTo(60);
     }
 
     @Test
     void createShouldDefaultEmailAndRemarkToEmpty() {
-        MerchantDo m = MerchantDo.create(1, "app_1", "商户", "张三", "13800000000", null, 60, null);
+        MerchantDo m = MerchantDo.create(1, "商户", "张三", "13800000000", null, 60, null);
         assertThat(m.getEmail()).isEmpty();
         assertThat(m.getRemark()).isEmpty();
     }
 
     @Test
     void createShouldRejectBlankRequiredFields() {
-        assertThatThrownBy(() -> MerchantDo.create(null, "app_1", "商户", "张三", "138", null, 60, ""))
+        assertThatThrownBy(() -> MerchantDo.create(null, "商户", "张三", "138", null, 60, ""))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(CommonErrorCode.PARAM_ERROR);
-        assertThatThrownBy(() -> MerchantDo.create(1, null, "商户", "张三", "138", null, 60, ""))
+        assertThatThrownBy(() -> MerchantDo.create(1, " ", "张三", "138", null, 60, ""))
                 .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> MerchantDo.create(1, "app_1", " ", "张三", "138", null, 60, ""))
+        assertThatThrownBy(() -> MerchantDo.create(1, "商户", null, "138", null, 60, ""))
                 .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> MerchantDo.create(1, "app_1", "商户", null, "138", null, 60, ""))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> MerchantDo.create(1, "app_1", "商户", "张三", null, null, 60, ""))
+        assertThatThrownBy(() -> MerchantDo.create(1, "商户", "张三", null, null, 60, ""))
                 .isInstanceOf(BusinessException.class);
     }
 
     @Test
     void createShouldRejectFeeRateOutOfRange() {
-        assertThatThrownBy(() -> MerchantDo.create(1, "app_1", "商户", "张三", "138", null, -1, ""))
+        assertThatThrownBy(() -> MerchantDo.create(1, "商户", "张三", "138", null, -1, ""))
                 .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> MerchantDo.create(1, "app_1", "商户", "张三", "138", null, 10001, ""))
+        assertThatThrownBy(() -> MerchantDo.create(1, "商户", "张三", "138", null, 10001, ""))
                 .isInstanceOf(BusinessException.class);
     }
 

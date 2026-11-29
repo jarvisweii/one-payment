@@ -40,11 +40,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class MerchantAdminServiceImpl implements MerchantAdminService {
 
-    /**
-     * app_id 前缀
-     */
-    private static final String APP_ID_PREFIX = "app_";
-
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private static final String PART_PUBLIC = "public";
@@ -72,7 +67,7 @@ public class MerchantAdminServiceImpl implements MerchantAdminService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public MerchantVo create(MerchantCreateReqDto request) {
-        MerchantDo merchant = MerchantDo.create(generateMerchantNo(), generateAppId(),
+        MerchantDo merchant = MerchantDo.create(generateMerchantNo(),
                 request.getName(), request.getContact(), request.getPhone(),
                 request.getEmail(), request.getFeeRate(), request.getRemark());
         merchantRepository.save(merchant);
@@ -81,8 +76,8 @@ public class MerchantAdminServiceImpl implements MerchantAdminService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MerchantVo update(Long id, MerchantUpdateReqDto request) {
-        MerchantDo merchant = requireMerchant(id);
+    public MerchantVo update(Integer merchantNo, MerchantUpdateReqDto request) {
+        MerchantDo merchant = requireMerchant(merchantNo);
         merchant.edit(request.getName(), request.getContact(), request.getPhone(),
                 request.getEmail(), request.getFeeRate(), request.getRemark());
         merchantRepository.update(merchant);
@@ -91,8 +86,8 @@ public class MerchantAdminServiceImpl implements MerchantAdminService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MerchantVo audit(Long id, MerchantAuditReqDto request) {
-        MerchantDo merchant = requireMerchant(id);
+    public MerchantVo audit(Integer merchantNo, MerchantAuditReqDto request) {
+        MerchantDo merchant = requireMerchant(merchantNo);
         LocalDateTime now = LocalDateTime.now();
         // 无登录体系，审核人暂取 "admin"；接入登录体系后改为当前操作人
         String auditBy = "admin";
@@ -111,16 +106,16 @@ public class MerchantAdminServiceImpl implements MerchantAdminService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MerchantVo toggleStatus(Long id) {
-        MerchantDo merchant = requireMerchant(id);
+    public MerchantVo toggleStatus(Integer merchantNo) {
+        MerchantDo merchant = requireMerchant(merchantNo);
         merchant.toggleStatus();
         merchantRepository.update(merchant);
         return dtoConverter.toVo(merchant);
     }
 
     @Override
-    public MerchantVo detail(Long id) {
-        MerchantDo merchant = requireMerchant(id);
+    public MerchantVo detail(Integer merchantNo) {
+        MerchantDo merchant = requireMerchant(merchantNo);
         MerchantVo resp = dtoConverter.toVo(merchant);
         List<MerchantKeyPairVo> keyPairs = merchantRepository.findKeyPairsByMerchantNo(merchant.getMerchantNo())
                 .stream()
@@ -131,7 +126,7 @@ public class MerchantAdminServiceImpl implements MerchantAdminService {
     }
 
     @Override
-    public String keyContent(Long id, int type, String part) {
+    public String keyContent(Integer merchantNo, int type, String part) {
         if (type != MerchantKeyPairDo.TYPE_MERCHANT && type != MerchantKeyPairDo.TYPE_PLATFORM) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "密钥类型非法: " + type);
         }
@@ -140,14 +135,14 @@ public class MerchantAdminServiceImpl implements MerchantAdminService {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "密钥部分非法: " + part);
         }
         // 密钥对按商户编号定位：先按主键取商户拿到 merchant_no，再查其密钥对
-        MerchantDo merchant = requireMerchant(id);
+        MerchantDo merchant = requireMerchant(merchantNo);
         MerchantKeyPairDo keyPair = merchantRepository.findKeyPair(merchant.getMerchantNo(), type)
                 .orElseThrow(() -> new BusinessException(MerchantErrorCode.MERCHANT_KEY_PAIR_MISSING));
         return isPublic ? keyPair.getPublicKey() : keyPair.getPrivateKey();
     }
 
-    private MerchantDo requireMerchant(Long id) {
-        return merchantRepository.findById(id)
+    private MerchantDo requireMerchant(Integer merchantNo) {
+        return merchantRepository.findByMerchantNo(merchantNo)
                 .orElseThrow(() -> new BusinessException(MerchantErrorCode.MERCHANT_NOT_FOUND));
     }
 
@@ -159,19 +154,6 @@ public class MerchantAdminServiceImpl implements MerchantAdminService {
             int merchantNo = ThreadLocalRandom.current().nextInt(1_000_000_000);
             if (merchantRepository.findByMerchantNo(merchantNo).isEmpty()) {
                 return merchantNo;
-            }
-        }
-    }
-
-    /**
-     * app_id：app_ + 10位随机数字，撞库则重新生成。
-     */
-    private String generateAppId() {
-        while (true) {
-            String appId = APP_ID_PREFIX + String.format("%010d",
-                    ThreadLocalRandom.current().nextLong(10_000_000_000L));
-            if (!merchantRepository.existsByAppId(appId)) {
-                return appId;
             }
         }
     }

@@ -49,7 +49,7 @@ public class MerchantAdminController {
     }
 
     /**
-     * 新增商户：status=0 待审核，merchant_no/app_id 由平台生成。
+     * 新增商户：status=0 待审核，merchant_no 由平台生成。
      */
     @Operation(summary = "新增商户")
     @PostMapping
@@ -61,38 +61,38 @@ public class MerchantAdminController {
      * 编辑商户基础信息（status 不可经此端点修改）。
      */
     @Operation(summary = "编辑商户")
-    @PutMapping("/{id}")
-    public ApiResponse<MerchantVo> update(@PathVariable(name = "id") Long id,
+    @PutMapping("/{merchantNo}")
+    public ApiResponse<MerchantVo> update(@PathVariable(name = "merchantNo") Integer merchantNo,
                                                @Valid @RequestBody MerchantUpdateReqDto request) {
-        return ApiResponse.success(merchantAdminService.update(id, request));
+        return ApiResponse.success(merchantAdminService.update(merchantNo, request));
     }
 
     /**
      * 审核：仅待审核状态可执行；通过 → 启用并生成两对密钥，拒绝 → 审核拒绝。
      */
     @Operation(summary = "审核商户")
-    @PostMapping("/{id}/audit")
-    public ApiResponse<MerchantVo> audit(@PathVariable(name = "id") Long id,
+    @PostMapping("/{merchantNo}/audit")
+    public ApiResponse<MerchantVo> audit(@PathVariable(name = "merchantNo") Integer merchantNo,
                                               @Valid @RequestBody MerchantAuditReqDto request) {
-        return ApiResponse.success(merchantAdminService.audit(id, request));
+        return ApiResponse.success(merchantAdminService.audit(merchantNo, request));
     }
 
     /**
      * 启用/禁用切换：仅启用↔禁用。
      */
     @Operation(summary = "启用/禁用商户")
-    @PostMapping("/{id}/toggle-status")
-    public ApiResponse<MerchantVo> toggleStatus(@PathVariable(name = "id") Long id) {
-        return ApiResponse.success(merchantAdminService.toggleStatus(id));
+    @PostMapping("/{merchantNo}/toggle-status")
+    public ApiResponse<MerchantVo> toggleStatus(@PathVariable(name = "merchantNo") Integer merchantNo) {
+        return ApiResponse.success(merchantAdminService.toggleStatus(merchantNo));
     }
 
     /**
      * 商户详情：含密钥对摘要（仅公钥与是否有私钥标记，绝无私钥）。
      */
     @Operation(summary = "商户详情")
-    @GetMapping("/{id}")
-    public ApiResponse<MerchantVo> detail(@PathVariable(name = "id") Long id) {
-        return ApiResponse.success(merchantAdminService.detail(id));
+    @GetMapping("/{merchantNo}")
+    public ApiResponse<MerchantVo> detail(@PathVariable(name = "merchantNo") Integer merchantNo) {
+        return ApiResponse.success(merchantAdminService.detail(merchantNo));
     }
 
     /**
@@ -100,8 +100,8 @@ public class MerchantAdminController {
      * 文件名形如 {@code 123456789_1_public.txt}（文本附件，非 ApiResponse 包装）。
      */
     @Operation(summary = "密钥下载")
-    @GetMapping("/{id}/keys/{type}/download")
-    public ResponseEntity<byte[]> downloadKey(@PathVariable(name = "id") Long id,
+    @GetMapping("/{merchantNo}/keys/{type}/download")
+    public ResponseEntity<byte[]> downloadKey(@PathVariable(name = "merchantNo") Integer merchantNo,
                                               @PathVariable(name = "type") Integer type,
                                               @RequestParam(name = "part") String part) {
         if (type == null || (type != 1 && type != 2)) { // 1-商户密钥对 2-平台密钥对
@@ -110,8 +110,8 @@ public class MerchantAdminController {
         if (!"public".equals(part) && !"private".equals(part)) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "密钥部分非法: " + part);
         }
-        MerchantVo merchant = merchantAdminService.detail(id);
-        String content = merchantAdminService.keyContent(id, type, part);
+        MerchantVo merchant = merchantAdminService.detail(merchantNo);
+        String content = merchantAdminService.keyContent(merchantNo, type, part);
         String filename = merchant.getMerchantNo() + "_" + type + "_" + part + ".txt";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")

@@ -49,16 +49,15 @@ class MerchantAdminControllerTest {
                 .build();
     }
 
-    private MerchantVo view(long id, int status) {
+    private MerchantVo view(int merchantNo, int status) {
         return MerchantVo.builder()
-                .id(id)
-                .merchantNo(202610251)
+                .merchantNo(merchantNo)
+                .merchantNo(merchantNo)
                 .name("测试商户")
                 .contact("张三")
                 .phone("13800000000")
                 .email("a@b.com")
                 .feeRate(60)
-                .appId("app_1234567890")
                 .status(status)
                 .statusDesc(status == 0 ? "待审核" : status == 1 ? "启用" : status == 2 ? "禁用" : "审核拒绝")
                 .remark("")
@@ -71,7 +70,7 @@ class MerchantAdminControllerTest {
     @Test
     void pageShouldBindFiltersAndReturnPageResponse() throws Exception {
         when(merchantAdminService.page(any(MerchantPageQueryDto.class)))
-                .thenReturn(Page.of(1, 10, 1L, List.of(view(1L, 0))));
+                .thenReturn(Page.of(1, 10, 1L, List.of(view(202610251, 0))));
 
         mockMvc.perform(get("/api/v1/admin/merchants")
                         .param("name", "测试")
@@ -102,7 +101,7 @@ class MerchantAdminControllerTest {
 
     @Test
     void createShouldReturnApiResponse() throws Exception {
-        when(merchantAdminService.create(any(MerchantCreateReqDto.class))).thenReturn(view(1L, 0));
+        when(merchantAdminService.create(any(MerchantCreateReqDto.class))).thenReturn(view(202610251, 0));
 
         mockMvc.perform(post("/api/v1/admin/merchants")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -132,23 +131,23 @@ class MerchantAdminControllerTest {
 
     @Test
     void updateShouldReturnApiResponse() throws Exception {
-        when(merchantAdminService.update(any(), any(MerchantUpdateReqDto.class))).thenReturn(view(1L, 0));
+        when(merchantAdminService.update(any(), any(MerchantUpdateReqDto.class))).thenReturn(view(202610251, 0));
 
-        mockMvc.perform(put("/api/v1/admin/merchants/1")
+        mockMvc.perform(put("/api/v1/admin/merchants/202610251")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"新名称","contact":"李四","phone":"13900000000","feeRate":100}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.id").value(1));
+                .andExpect(jsonPath("$.data.merchantNo").value(202610251));
     }
 
     @Test
     void auditShouldReturnApiResponse() throws Exception {
-        when(merchantAdminService.audit(any(), any(MerchantAuditReqDto.class))).thenReturn(view(1L, 1));
+        when(merchantAdminService.audit(any(), any(MerchantAuditReqDto.class))).thenReturn(view(202610251, 1));
 
-        mockMvc.perform(post("/api/v1/admin/merchants/1/audit")
+        mockMvc.perform(post("/api/v1/admin/merchants/202610251/audit")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"approved\":true}"))
                 .andExpect(status().isOk())
@@ -162,7 +161,7 @@ class MerchantAdminControllerTest {
 
     @Test
     void auditShouldFail1001WhenApprovedMissing() throws Exception {
-        mockMvc.perform(post("/api/v1/admin/merchants/1/audit")
+        mockMvc.perform(post("/api/v1/admin/merchants/202610251/audit")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isOk())
@@ -172,9 +171,9 @@ class MerchantAdminControllerTest {
 
     @Test
     void toggleStatusShouldReturnApiResponse() throws Exception {
-        when(merchantAdminService.toggleStatus(1L)).thenReturn(view(1L, 2));
+        when(merchantAdminService.toggleStatus(202610251)).thenReturn(view(202610251, 2));
 
-        mockMvc.perform(post("/api/v1/admin/merchants/1/toggle-status"))
+        mockMvc.perform(post("/api/v1/admin/merchants/202610251/toggle-status"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.status").value(2));
@@ -182,16 +181,16 @@ class MerchantAdminControllerTest {
 
     @Test
     void detailShouldReturnApiResponseWithKeyPairSummaryOnly() throws Exception {
-        MerchantVo resp = view(1L, 1);
+        MerchantVo resp = view(202610251, 1);
         resp.setKeyPairs(List.of(com.onepay.merchant.adapter.vo.MerchantKeyPairVo.builder()
                 .type(MerchantKeyPairDo.TYPE_MERCHANT)
                 .typeDesc("商户密钥对")
                 .publicKey("PUB")
                 .hasPrivateKey(true)
                 .build()));
-        when(merchantAdminService.detail(1L)).thenReturn(resp);
+        when(merchantAdminService.detail(202610251)).thenReturn(resp);
 
-        mockMvc.perform(get("/api/v1/admin/merchants/1"))
+        mockMvc.perform(get("/api/v1/admin/merchants/202610251"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.keyPairs[0].publicKey").value("PUB"))
@@ -203,11 +202,11 @@ class MerchantAdminControllerTest {
 
     @Test
     void downloadKeyShouldReturnTextAttachment() throws Exception {
-        when(merchantAdminService.detail(1L)).thenReturn(view(1L, 1));
-        when(merchantAdminService.keyContent(1L, MerchantKeyPairDo.TYPE_MERCHANT, "public"))
+        when(merchantAdminService.detail(202610251)).thenReturn(view(202610251, 1));
+        when(merchantAdminService.keyContent(202610251, MerchantKeyPairDo.TYPE_MERCHANT, "public"))
                 .thenReturn("PUB-KEY-CONTENT");
 
-        mockMvc.perform(get("/api/v1/admin/merchants/1/keys/1/download").param("part", "public"))
+        mockMvc.perform(get("/api/v1/admin/merchants/202610251/keys/1/download").param("part", "public"))
                 .andExpect(status().isOk())
                 .andExpect(content().string("PUB-KEY-CONTENT"))
                 .andExpect(header().string("Content-Disposition",
@@ -216,7 +215,7 @@ class MerchantAdminControllerTest {
 
     @Test
     void downloadKeyShouldFail1001OnInvalidPart() throws Exception {
-        mockMvc.perform(get("/api/v1/admin/merchants/1/keys/1/download").param("part", "other"))
+        mockMvc.perform(get("/api/v1/admin/merchants/202610251/keys/1/download").param("part", "other"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1001));
         verifyNoInteractions(merchantAdminService);

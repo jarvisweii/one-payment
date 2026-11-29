@@ -2,8 +2,7 @@ package com.onepay.common.constant;
 
 /**
  * 通用字符串常量：仅收录无业务语义、跨服务通用的高频字符串。
- * <p>内容边界（backend/AGENTS.md §6.2）：业务口径的常量（如单号前缀、超级管理员用户名、
- * app_id 前缀）不进此类，留在各自服务的领域模型 / 编排层。</p>
+ * <p>内容边界（backend/AGENTS.md §6.2）：业务口径的常量（如单号前缀、超级管理员用户名）不进此类，留在各自服务的领域模型 / 编排层。</p>
  */
 public final class StringConstant {
 

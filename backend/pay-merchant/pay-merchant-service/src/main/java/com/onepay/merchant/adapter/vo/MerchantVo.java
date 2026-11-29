@@ -19,9 +19,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class MerchantVo {
 
-    @Schema(description = "商户ID")
-    private Long id;
-
     @Schema(description = "商户编号")
     private Integer merchantNo;
 
@@ -39,9 +36,6 @@ public class MerchantVo {
 
     @Schema(description = "费率，万分比（60=0.6%）")
     private Integer feeRate;
-
-    @Schema(description = "平台分配的应用ID")
-    private String appId;
 
     @Schema(description = "商户状态：0-待审核 1-启用 2-禁用 3-审核拒绝")
     private Integer status;

@@ -14,7 +14,6 @@ CREATE TABLE `t_merchant` (
   `phone` VARCHAR(32) NOT NULL DEFAULT '' COMMENT '联系电话',
   `email` VARCHAR(128) NOT NULL DEFAULT '' COMMENT '联系邮箱',
   `fee_rate` INT NOT NULL DEFAULT 0 COMMENT '费率，万分比（60=0.6%）',
-  `app_id` VARCHAR(50) NOT NULL DEFAULT '' COMMENT '平台分配的应用ID（登录/签名主体）',
   `status` INT NOT NULL DEFAULT 0 COMMENT '商户状态：0-待审核 1-启用 2-禁用 3-审核拒绝',
   `audit_time` DATETIME NULL DEFAULT NULL COMMENT '审核时间',
   `audit_by` VARCHAR(64) NOT NULL DEFAULT '' COMMENT '审核人',
@@ -24,7 +23,6 @@ CREATE TABLE `t_merchant` (
   `deleted_at` DATETIME NULL DEFAULT NULL COMMENT '删除时间，NULL表示未删除',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_merchant_no` (`merchant_no`),
-  UNIQUE KEY `uk_app_id` (`app_id`),
   KEY `idx_name` (`name`),
   KEY `idx_status_created` (`status`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='聚合支付-商户表';

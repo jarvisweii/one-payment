@@ -25,7 +25,6 @@ public class MerchantDo {
     private String phone;
     private String email;
     private Integer feeRate;
-    private String appId;
     private MerchantStatus status;
     private String remark;
     private LocalDateTime auditTime;
@@ -38,15 +37,12 @@ public class MerchantDo {
 
     /**
      * 创建待审核商户：承载全部创建校验与默认值。
-     * <p>merchant_no（平台生成的数字编号）与 app_id 由平台生成后传入（app 编排层生成）。</p>
+     * <p>merchant_no（平台生成的数字编号）由平台生成后传入（app 编排层生成）。</p>
      */
-    public static MerchantDo create(Integer merchantNo, String appId, String name, String contact,
-                                  String phone, String email, Integer feeRate, String remark) {
+    public static MerchantDo create(Integer merchantNo, String name, String contact,
+                                    String phone, String email, Integer feeRate, String remark) {
         if (merchantNo == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "merchantNo不能为空");
-        }
-        if (appId == null || appId.isBlank()) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "appId不能为空");
         }
         if (name == null || name.isBlank()) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "商户名称不能为空");
@@ -66,7 +62,6 @@ public class MerchantDo {
 
         MerchantDo merchant = new MerchantDo();
         merchant.merchantNo = merchantNo;
-        merchant.appId = appId;
         merchant.name = name;
         merchant.contact = contact;
         merchant.phone = phone;
@@ -148,7 +143,7 @@ public class MerchantDo {
      * createdAt/updatedAt 为读侧展示字段（响应视图需要），写侧由持久层维护。</p>
      */
     public static MerchantDo restore(Long id, Integer merchantNo, String name, String contact,
-                                   String phone, String email, Integer feeRate, String appId,
+                                   String phone, String email, Integer feeRate,
                                    MerchantStatus status, String remark,
                                    LocalDateTime auditTime, String auditBy,
                                    LocalDateTime createdAt, LocalDateTime updatedAt) {
@@ -160,7 +155,6 @@ public class MerchantDo {
         merchant.phone = phone;
         merchant.email = email;
         merchant.feeRate = feeRate;
-        merchant.appId = appId;
         merchant.status = status;
         merchant.remark = remark;
         merchant.auditTime = auditTime;
@@ -205,10 +199,6 @@ public class MerchantDo {
 
     public Integer getFeeRate() {
         return feeRate;
-    }
-
-    public String getAppId() {
-        return appId;
     }
 
     public MerchantStatus getStatus() {

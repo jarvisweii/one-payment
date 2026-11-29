@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -52,9 +51,9 @@ class MerchantAdminServiceImplTest {
     @InjectMocks
     private MerchantAdminServiceImpl service;
 
-    private MerchantDo merchant(long id, int status) {
-        return MerchantDo.restore(id, 202610251, "测试商户", "张三", "13800000000", "a@b.com",
-                60, "app_1234567890", MerchantStatus.fromCode(status), "",
+    private MerchantDo merchant(int merchantNo, int status) {
+        return MerchantDo.restore(1L, merchantNo, "测试商户", "张三", "13800000000", "a@b.com",
+                60, MerchantStatus.fromCode(status), "",
                 null, "", LocalDateTime.of(2026, 10, 25, 0, 0), null);
     }
 
@@ -74,7 +73,7 @@ class MerchantAdminServiceImplTest {
     @Test
     void pageShouldDelegateFiltersAndMapRecords() {
         when(merchantRepository.page(anyLong(), anyLong(), any()))
-                .thenReturn(PageResult.of(1, List.of(merchant(1L, 0))));
+                .thenReturn(PageResult.of(1, List.of(merchant(202610251, 0))));
 
         MerchantPageQueryDto request = new MerchantPageQueryDto();
         request.setPage(2);
@@ -102,14 +101,11 @@ class MerchantAdminServiceImplTest {
     // ==================== create ====================
 
     @Test
-    void createShouldGenerateMerchantNoAndAppIdAndSave() {
-        when(merchantRepository.existsByAppId(anyString())).thenReturn(false);
+    void createShouldGenerateMerchantNoAndSave() {
 
         MerchantVo resp = service.create(createReq());
-        resp.setId(1L);
 
         assertThat(resp.getMerchantNo()).isBetween(1, 999_999_999);
-        assertThat(resp.getAppId()).matches("app_\\d{10}");
         assertThat(resp.getStatus()).isZero();
         assertThat(resp.getStatusDesc()).isEqualTo("待审核");
     }
@@ -118,12 +114,12 @@ class MerchantAdminServiceImplTest {
 
     @Test
     void auditApproveShouldWriteTwoKeyPairRowsAndEnable() {
-        when(merchantRepository.findById(1L)).thenReturn(Optional.of(merchant(1L, 0)));
+        when(merchantRepository.findByMerchantNo(202610251)).thenReturn(Optional.of(merchant(202610251, 0)));
 
         MerchantAuditReqDto req = new MerchantAuditReqDto();
         req.setApproved(true);
 
-        MerchantVo resp = service.audit(1L, req);
+        MerchantVo resp = service.audit(202610251, req);
 
         assertThat(resp.getStatus()).isEqualTo(1);
         assertThat(resp.getStatusDesc()).isEqualTo("启用");
@@ -144,13 +140,13 @@ class MerchantAdminServiceImplTest {
 
     @Test
     void auditRejectShouldNotWriteKeyPairs() {
-        when(merchantRepository.findById(1L)).thenReturn(Optional.of(merchant(1L, 0)));
+        when(merchantRepository.findByMerchantNo(202610251)).thenReturn(Optional.of(merchant(202610251, 0)));
 
         MerchantAuditReqDto req = new MerchantAuditReqDto();
         req.setApproved(false);
         req.setRemark("资料不全");
 
-        MerchantVo resp = service.audit(1L, req);
+        MerchantVo resp = service.audit(202610251, req);
 
         assertThat(resp.getStatus()).isEqualTo(3);
         assertThat(resp.getStatusDesc()).isEqualTo("审核拒绝");
@@ -159,12 +155,12 @@ class MerchantAdminServiceImplTest {
 
     @Test
     void auditShouldFail2002WhenReAuditingEnabledMerchant() {
-        when(merchantRepository.findById(1L)).thenReturn(Optional.of(merchant(1L, 1)));
+        when(merchantRepository.findByMerchantNo(202610251)).thenReturn(Optional.of(merchant(202610251, 1)));
 
         MerchantAuditReqDto req = new MerchantAuditReqDto();
         req.setApproved(true);
 
-        assertThatThrownBy(() -> service.audit(1L, req))
+        assertThatThrownBy(() -> service.audit(202610251, req))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(MerchantErrorCode.MERCHANT_STATUS_ERROR);
@@ -175,9 +171,9 @@ class MerchantAdminServiceImplTest {
 
     @Test
     void toggleStatusShouldSwitchEnabledToDisabled() {
-        when(merchantRepository.findById(1L)).thenReturn(Optional.of(merchant(1L, 1)));
+        when(merchantRepository.findByMerchantNo(202610251)).thenReturn(Optional.of(merchant(202610251, 1)));
 
-        MerchantVo resp = service.toggleStatus(1L);
+        MerchantVo resp = service.toggleStatus(202610251);
 
         assertThat(resp.getStatus()).isEqualTo(2);
         assertThat(resp.getStatusDesc()).isEqualTo("禁用");
@@ -185,9 +181,9 @@ class MerchantAdminServiceImplTest {
 
     @Test
     void toggleStatusShouldFail2002ForWaitAudit() {
-        when(merchantRepository.findById(1L)).thenReturn(Optional.of(merchant(1L, 0)));
+        when(merchantRepository.findByMerchantNo(202610251)).thenReturn(Optional.of(merchant(202610251, 0)));
 
-        assertThatThrownBy(() -> service.toggleStatus(1L))
+        assertThatThrownBy(() -> service.toggleStatus(202610251))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(MerchantErrorCode.MERCHANT_STATUS_ERROR);
@@ -197,7 +193,7 @@ class MerchantAdminServiceImplTest {
 
     @Test
     void updateShouldEditEditableFieldsAndKeepStatus() {
-        when(merchantRepository.findById(1L)).thenReturn(Optional.of(merchant(1L, 2)));
+        when(merchantRepository.findByMerchantNo(202610251)).thenReturn(Optional.of(merchant(202610251, 2)));
 
         MerchantUpdateReqDto req = new MerchantUpdateReqDto();
         req.setName("新名称");
@@ -207,7 +203,7 @@ class MerchantAdminServiceImplTest {
         req.setFeeRate(100);
         req.setRemark("改");
 
-        MerchantVo resp = service.update(1L, req);
+        MerchantVo resp = service.update(202610251, req);
 
         assertThat(resp.getName()).isEqualTo("新名称");
         assertThat(resp.getFeeRate()).isEqualTo(100);
@@ -216,14 +212,14 @@ class MerchantAdminServiceImplTest {
 
     @Test
     void updateShouldFail2001WhenMerchantMissing() {
-        when(merchantRepository.findById(9L)).thenReturn(Optional.empty());
+        when(merchantRepository.findByMerchantNo(999999999)).thenReturn(Optional.empty());
         MerchantUpdateReqDto req = new MerchantUpdateReqDto();
         req.setName("新名称");
         req.setContact("李四");
         req.setPhone("13900000000");
         req.setFeeRate(100);
 
-        assertThatThrownBy(() -> service.update(9L, req))
+        assertThatThrownBy(() -> service.update(999999999, req))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(MerchantErrorCode.MERCHANT_NOT_FOUND);
@@ -233,12 +229,12 @@ class MerchantAdminServiceImplTest {
 
     @Test
     void detailShouldIncludeKeyPairsWithoutPrivateKey() {
-        when(merchantRepository.findById(1L)).thenReturn(Optional.of(merchant(1L, 1)));
+        when(merchantRepository.findByMerchantNo(202610251)).thenReturn(Optional.of(merchant(202610251, 1)));
         MerchantKeyPairDo pair = MerchantKeyPairDo.restore(202610251, MerchantKeyPairDo.TYPE_MERCHANT,
                 "PUB-KEY", "SECRET-KEY", null, null);
         when(merchantRepository.findKeyPairsByMerchantNo(202610251)).thenReturn(List.of(pair));
 
-        MerchantVo resp = service.detail(1L);
+        MerchantVo resp = service.detail(202610251);
 
         assertThat(resp.getKeyPairs()).hasSize(1);
         MerchantKeyPairVo dto = resp.getKeyPairs().get(0);
@@ -249,22 +245,22 @@ class MerchantAdminServiceImplTest {
 
     @Test
     void keyContentShouldReturnPublicOrPrivate() {
-        when(merchantRepository.findById(1L)).thenReturn(Optional.of(merchant(1L, 1)));
+        when(merchantRepository.findByMerchantNo(202610251)).thenReturn(Optional.of(merchant(202610251, 1)));
         MerchantKeyPairDo pair = MerchantKeyPairDo.restore(202610251, MerchantKeyPairDo.TYPE_MERCHANT,
                 "PUB", "PRIV", null, null);
         when(merchantRepository.findKeyPair(202610251, MerchantKeyPairDo.TYPE_MERCHANT))
                 .thenReturn(Optional.of(pair));
 
-        assertThat(service.keyContent(1L, 1, "public")).isEqualTo("PUB");
-        assertThat(service.keyContent(1L, 1, "private")).isEqualTo("PRIV");
+        assertThat(service.keyContent(202610251, 1, "public")).isEqualTo("PUB");
+        assertThat(service.keyContent(202610251, 1, "private")).isEqualTo("PRIV");
     }
 
     @Test
     void keyContentShouldFail2003WhenMissing() {
-        when(merchantRepository.findById(1L)).thenReturn(Optional.of(merchant(1L, 1)));
+        when(merchantRepository.findByMerchantNo(202610251)).thenReturn(Optional.of(merchant(202610251, 1)));
         when(merchantRepository.findKeyPair(202610251, MerchantKeyPairDo.TYPE_PLATFORM))
                 .thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.keyContent(1L, 2, "public"))
+        assertThatThrownBy(() -> service.keyContent(202610251, 2, "public"))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(MerchantErrorCode.MERCHANT_KEY_PAIR_MISSING);
@@ -272,20 +268,20 @@ class MerchantAdminServiceImplTest {
 
     @Test
     void keyContentShouldRejectInvalidTypeOrPart() {
-        assertThatThrownBy(() -> service.keyContent(1L, 9, "public"))
+        assertThatThrownBy(() -> service.keyContent(202610251, 9, "public"))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(com.onepay.common.exception.CommonErrorCode.PARAM_ERROR);
-        assertThatThrownBy(() -> service.keyContent(1L, 1, "both"))
+        assertThatThrownBy(() -> service.keyContent(202610251, 1, "both"))
                 .isInstanceOf(BusinessException.class);
     }
 
     @Test
     void auditShouldFail2001WhenMerchantMissing() {
-        when(merchantRepository.findById(7L)).thenReturn(Optional.empty());
+        when(merchantRepository.findByMerchantNo(999999998)).thenReturn(Optional.empty());
         MerchantAuditReqDto req = new MerchantAuditReqDto();
         req.setApproved(true);
-        assertThatThrownBy(() -> service.audit(7L, req))
+        assertThatThrownBy(() -> service.audit(999999998, req))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(MerchantErrorCode.MERCHANT_NOT_FOUND);
