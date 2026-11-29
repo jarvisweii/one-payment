@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    # 连接池：HikariCP → Druid
+    druid:
+      url: jdbc:mysql://localhost:3306/pay_merchant?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&rewriteBatchedStatements=true
+      # dev 本地占位：默认 root / 空密码，按本机实际修改
+      username: root
+      password: 12345678
+      driver-class-name: com.mysql.cj.jdbc.Driver
+      initial-size: 2
+      min-idle: 2
+      max-active: 10
+      max-wait: 5000
+      # 空闲检测与保活
+      validation-query: SELECT 1
+      test-while-idle: true
+      test-on-borrow: false
+      test-on-return: false
+
+logging:
+  level:
+    com.onepay.merchant.infrastructure.persistence.mapper: debug

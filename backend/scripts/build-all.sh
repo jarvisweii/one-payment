@@ -17,12 +17,12 @@ echo "==== [2/5] pay-common (install) ===="
 cd ../pay-common && "$MVN" -q install
 
 echo "==== [3/5] pay-order-service (package) ===="
-cd ../pay-order-service && "$MVN" -q package
+cd ../pay-order/pay-order-service && "$MVN" -q package
 
 echo "==== [4/5] pay-merchant-service (package) ===="
-cd ../pay-merchant-service && "$MVN" -q package
+cd ../pay-merchant/pay-merchant-service && "$MVN" -q package
 
 echo "==== [5/5] pay-user-service (package) ===="
-cd ../pay-user-service && "$MVN" -q package
+cd ../pay-user/pay-user-service && "$MVN" -q package
 
 echo "==== 构建成功 ===="
