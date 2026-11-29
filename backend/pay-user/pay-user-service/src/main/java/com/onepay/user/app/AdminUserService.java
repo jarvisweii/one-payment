@@ -28,15 +28,15 @@ public interface AdminUserService {
     /**
      * 编辑管理端用户基础信息（name/email/phone）；username/role 创建后不可变，status 不可经此修改。
      */
-    AdminUserVo update(Long id, AdminUserUpdateReqDto request);
+    AdminUserVo update(String username, AdminUserUpdateReqDto request);
 
     /**
      * 启用/禁用切换（1↔0）；超级管理员（用户名 admin）不可禁用 → 7003。
      */
-    AdminUserVo toggleStatus(Long id);
+    AdminUserVo toggleStatus(String username);
 
     /**
      * 重置密码：新密码 BCrypt 哈希后存储。
      */
-    void resetPassword(Long id, AdminUserResetPasswordDto request);
+    void resetPassword(String username, AdminUserResetPasswordDto request);
 }

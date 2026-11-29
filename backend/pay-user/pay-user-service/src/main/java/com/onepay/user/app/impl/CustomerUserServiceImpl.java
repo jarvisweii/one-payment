@@ -56,8 +56,8 @@ public class CustomerUserServiceImpl implements CustomerUserService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public CustomerUserVo update(Long id, CustomerUserUpdateReqDto request) {
-        CustomerUserDo customerUser = requireUser(id);
+    public CustomerUserVo update(Integer userNo, CustomerUserUpdateReqDto request) {
+        CustomerUserDo customerUser = requireUser(userNo);
         customerUser.edit(request.getName(), request.getPhone(), request.getEmail(), request.getRemark());
         customerUserRepository.update(customerUser);
         return dtoConverter.toVo(customerUser);
@@ -65,15 +65,15 @@ public class CustomerUserServiceImpl implements CustomerUserService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public CustomerUserVo toggleStatus(Long id) {
-        CustomerUserDo customerUser = requireUser(id);
+    public CustomerUserVo toggleStatus(Integer userNo) {
+        CustomerUserDo customerUser = requireUser(userNo);
         customerUser.toggleStatus();
         customerUserRepository.update(customerUser);
         return dtoConverter.toVo(customerUser);
     }
 
-    private CustomerUserDo requireUser(Long id) {
-        return customerUserRepository.findById(id)
+    private CustomerUserDo requireUser(Integer userNo) {
+        return customerUserRepository.findByUserNo(userNo)
                 .orElseThrow(() -> new BusinessException(UserErrorCode.CUSTOMER_USER_NOT_FOUND));
     }
 

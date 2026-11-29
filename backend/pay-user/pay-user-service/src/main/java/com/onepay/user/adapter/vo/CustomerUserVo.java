@@ -17,8 +17,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class CustomerUserVo {
 
-    @Schema(description = "用户ID")
-    private Long id;
 
     @Schema(description = "用户编号，平台生成，全局唯一")
     private Integer userNo;

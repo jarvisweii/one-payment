@@ -25,10 +25,10 @@ public interface CustomerUserService {
     /**
      * 编辑普通用户基础信息（name/phone/email/remark）；userNo/username/merchantNo 不可经此修改。
      */
-    CustomerUserVo update(Long id, CustomerUserUpdateReqDto request);
+    CustomerUserVo update(Integer userNo, CustomerUserUpdateReqDto request);
 
     /**
      * 正常/冻结切换（1↔0）。
      */
-    CustomerUserVo toggleStatus(Long id);
+    CustomerUserVo toggleStatus(Integer userNo);
 }

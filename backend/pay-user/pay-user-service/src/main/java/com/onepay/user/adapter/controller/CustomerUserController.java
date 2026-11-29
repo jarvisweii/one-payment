@@ -53,18 +53,18 @@ public class CustomerUserController {
      * 编辑普通用户基础信息（name/phone/email/remark；userNo/username/merchantNo 不可变）。
      */
     @Operation(summary = "编辑普通用户")
-    @PutMapping("/{id}")
-    public ApiResponse<CustomerUserVo> update(@PathVariable(name = "id") Long id,
+    @PutMapping("/{userNo}")
+    public ApiResponse<CustomerUserVo> update(@PathVariable(name = "userNo") Integer userNo,
                                                    @Valid @RequestBody CustomerUserUpdateReqDto request) {
-        return ApiResponse.success(customerUserService.update(id, request));
+        return ApiResponse.success(customerUserService.update(userNo, request));
     }
 
     /**
      * 正常/冻结切换（1↔0）。
      */
     @Operation(summary = "正常/冻结普通用户")
-    @PostMapping("/{id}/toggle-status")
-    public ApiResponse<CustomerUserVo> toggleStatus(@PathVariable(name = "id") Long id) {
-        return ApiResponse.success(customerUserService.toggleStatus(id));
+    @PostMapping("/{userNo}/toggle-status")
+    public ApiResponse<CustomerUserVo> toggleStatus(@PathVariable(name = "userNo") Integer userNo) {
+        return ApiResponse.success(customerUserService.toggleStatus(userNo));
     }
 }

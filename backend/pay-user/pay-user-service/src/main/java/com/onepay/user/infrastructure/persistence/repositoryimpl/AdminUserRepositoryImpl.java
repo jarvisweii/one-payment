@@ -44,14 +44,17 @@ public class AdminUserRepositoryImpl implements AdminUserRepository {
     }
 
     @Override
-    public Optional<AdminUserDo> findById(Long id) {
-        return Optional.ofNullable(adminUserMapper.selectById(id)).map(entityConverter::fromEntity);
-    }
-
-    @Override
     public boolean existsByUsername(String username) {
         return adminUserMapper.selectCount(new LambdaQueryWrapper<AdminUserPo>()
                 .eq(AdminUserPo::getUsername, username)) > 0;
+    }
+
+    @Override
+    public Optional<AdminUserDo> findByUsername(String username) {
+        return Optional.ofNullable(adminUserMapper.selectOne(
+                        new LambdaQueryWrapper<AdminUserPo>()
+                                .eq(AdminUserPo::getUsername, username)))
+                .map(entityConverter::fromEntity);
     }
 
     @Override

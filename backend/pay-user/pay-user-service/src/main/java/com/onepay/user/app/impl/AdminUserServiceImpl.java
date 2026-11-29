@@ -64,8 +64,8 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AdminUserVo update(Long id, AdminUserUpdateReqDto request) {
-        AdminUserDo adminUser = requireUser(id);
+    public AdminUserVo update(String username, AdminUserUpdateReqDto request) {
+        AdminUserDo adminUser = requireUser(username);
         adminUser.edit(request.getName(), request.getEmail(), request.getPhone());
         adminUserRepository.update(adminUser);
         return dtoConverter.toVo(adminUser);
@@ -73,8 +73,8 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AdminUserVo toggleStatus(Long id) {
-        AdminUserDo adminUser = requireUser(id);
+    public AdminUserVo toggleStatus(String username) {
+        AdminUserDo adminUser = requireUser(username);
         adminUser.toggleStatus();
         adminUserRepository.update(adminUser);
         return dtoConverter.toVo(adminUser);
@@ -82,14 +82,14 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void resetPassword(Long id, AdminUserResetPasswordDto request) {
-        AdminUserDo adminUser = requireUser(id);
+    public void resetPassword(String username, AdminUserResetPasswordDto request) {
+        AdminUserDo adminUser = requireUser(username);
         adminUser.changePassword(hashPassword(request.getNewPassword()));
         adminUserRepository.update(adminUser);
     }
 
-    private AdminUserDo requireUser(Long id) {
-        return adminUserRepository.findById(id)
+    private AdminUserDo requireUser(String username) {
+        return adminUserRepository.findByUsername(username)
                 .orElseThrow(() -> new BusinessException(UserErrorCode.ADMIN_USER_NOT_FOUND));
     }
 

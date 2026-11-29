@@ -46,9 +46,9 @@ class AdminUserControllerTest {
                 .build();
     }
 
-    private AdminUserVo view(long id, int status) {
+    private AdminUserVo view(String username, int status) {
         return AdminUserVo.builder()
-                .id(id)
+                .username(username)
                 .username("op001")
                 .name("张三")
                 .role(2)
@@ -66,7 +66,7 @@ class AdminUserControllerTest {
     @Test
     void pageShouldBindFiltersAndReturnPageResponse() throws Exception {
         when(adminUserService.page(any(AdminUserPageQueryDto.class)))
-                .thenReturn(Page.of(1, 10, 1L, List.of(view(1L, 1))));
+                .thenReturn(Page.of(1, 10, 1L, List.of(view("op001", 1))));
 
         mockMvc.perform(get("/api/v1/admin/users")
                         .param("username", "op")
@@ -97,7 +97,7 @@ class AdminUserControllerTest {
 
     @Test
     void createShouldReturnApiResponse() throws Exception {
-        when(adminUserService.create(any(AdminUserCreateReqDto.class))).thenReturn(view(1L, 1));
+        when(adminUserService.create(any(AdminUserCreateReqDto.class))).thenReturn(view("op001", 1));
 
         mockMvc.perform(post("/api/v1/admin/users")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -127,23 +127,23 @@ class AdminUserControllerTest {
 
     @Test
     void updateShouldReturnApiResponse() throws Exception {
-        when(adminUserService.update(any(), any(AdminUserUpdateReqDto.class))).thenReturn(view(1L, 1));
+        when(adminUserService.update(any(), any(AdminUserUpdateReqDto.class))).thenReturn(view("op001", 1));
 
-        mockMvc.perform(put("/api/v1/admin/users/1")
+        mockMvc.perform(put("/api/v1/admin/users/op001")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"王五","email":"w@b.com","phone":"13900000000"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.id").value(1));
+                .andExpect(jsonPath("$.data.username").value("op001"));
     }
 
     @Test
     void toggleStatusShouldReturnApiResponse() throws Exception {
-        when(adminUserService.toggleStatus(1L)).thenReturn(view(1L, 0));
+        when(adminUserService.toggleStatus("op001")).thenReturn(view("op001", 0));
 
-        mockMvc.perform(post("/api/v1/admin/users/1/toggle-status"))
+        mockMvc.perform(post("/api/v1/admin/users/op001/toggle-status"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.status").value(0));
@@ -151,7 +151,7 @@ class AdminUserControllerTest {
 
     @Test
     void resetPasswordShouldReturnApiResponseWithoutData() throws Exception {
-        mockMvc.perform(post("/api/v1/admin/users/1/reset-password")
+        mockMvc.perform(post("/api/v1/admin/users/op001/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"newPassword\":\"newpass1\"}"))
                 .andExpect(status().isOk())
@@ -165,7 +165,7 @@ class AdminUserControllerTest {
 
     @Test
     void resetPasswordShouldFail1001WhenPasswordTooShort() throws Exception {
-        mockMvc.perform(post("/api/v1/admin/users/1/reset-password")
+        mockMvc.perform(post("/api/v1/admin/users/op001/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"newPassword\":\"12345\"}"))
                 .andExpect(status().isOk())

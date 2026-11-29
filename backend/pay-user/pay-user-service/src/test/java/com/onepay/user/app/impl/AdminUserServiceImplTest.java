@@ -54,8 +54,8 @@ class AdminUserServiceImplTest {
     @InjectMocks
     private AdminUserServiceImpl service;
 
-    private AdminUserDo user(long id, String username, int status) {
-        return AdminUserDo.restore(id, username, "张三", AdminRole.OPERATOR, "a@b.com", "13800000000",
+    private AdminUserDo user(String username, int status) {
+        return AdminUserDo.restore(1L, username, "张三", AdminRole.OPERATOR, "a@b.com", "13800000000",
                 "$2a$10hash", AdminUserStatus.fromCode(status), null,
                 LocalDateTime.of(2026, 10, 25, 0, 0), null);
     }
@@ -76,7 +76,7 @@ class AdminUserServiceImplTest {
     @Test
     void pageShouldDelegateFiltersAndMapRecords() {
         when(adminUserRepository.page(anyLong(), anyLong(), any()))
-                .thenReturn(PageResult.of(1, List.of(user(1L, "op001", 1))));
+                .thenReturn(PageResult.of(1, List.of(user("op001", 1))));
 
         AdminUserPageQueryDto request = new AdminUserPageQueryDto();
         request.setPage(2);
@@ -137,14 +137,14 @@ class AdminUserServiceImplTest {
 
     @Test
     void updateShouldEditNameEmailPhoneAndKeepImmutableFields() {
-        when(adminUserRepository.findById(1L)).thenReturn(Optional.of(user(1L, "op001", 1)));
+        when(adminUserRepository.findByUsername("op001")).thenReturn(Optional.of(user("op001", 1)));
 
         var req = new AdminUserUpdateReqDto();
         req.setName("王五");
         req.setEmail("w@b.com");
         req.setPhone("13900000000");
 
-        var resp = service.update(1L, req);
+        var resp = service.update("op001", req);
 
         assertThat(resp.getName()).isEqualTo("王五");
         assertThat(resp.getUsername()).isEqualTo("op001");
@@ -154,9 +154,9 @@ class AdminUserServiceImplTest {
 
     @Test
     void updateShouldFail7002WhenNotFound() {
-        when(adminUserRepository.findById(9L)).thenReturn(Optional.empty());
+        when(adminUserRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.update(9L, new AdminUserUpdateReqDto()))
+        assertThatThrownBy(() -> service.update("ghost", new AdminUserUpdateReqDto()))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(UserErrorCode.ADMIN_USER_NOT_FOUND);
@@ -166,9 +166,9 @@ class AdminUserServiceImplTest {
 
     @Test
     void toggleStatusShouldFlipToDisabled() {
-        when(adminUserRepository.findById(1L)).thenReturn(Optional.of(user(1L, "op001", 1)));
+        when(adminUserRepository.findByUsername("op001")).thenReturn(Optional.of(user("op001", 1)));
 
-        var resp = service.toggleStatus(1L);
+        var resp = service.toggleStatus("op001");
 
         assertThat(resp.getStatusDesc()).isEqualTo("禁用");
         verify(adminUserRepository).update(any(AdminUserDo.class));
@@ -176,9 +176,9 @@ class AdminUserServiceImplTest {
 
     @Test
     void toggleStatusShouldFail7003ForSuperAdmin() {
-        when(adminUserRepository.findById(2L)).thenReturn(Optional.of(user(2L, "admin", 1)));
+        when(adminUserRepository.findByUsername("admin")).thenReturn(Optional.of(user("admin", 1)));
 
-        assertThatThrownBy(() -> service.toggleStatus(2L))
+        assertThatThrownBy(() -> service.toggleStatus("admin"))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(UserErrorCode.ADMIN_SUPER_PROTECTED);
@@ -189,12 +189,12 @@ class AdminUserServiceImplTest {
 
     @Test
     void resetPasswordShouldStoreHashedPassword() {
-        when(adminUserRepository.findById(1L)).thenReturn(Optional.of(user(1L, "op001", 1)));
+        when(adminUserRepository.findByUsername("op001")).thenReturn(Optional.of(user("op001", 1)));
         when(passwordEncoder.encode("newpass1")).thenReturn("$2a$10newhash");
 
         var req = new AdminUserResetPasswordDto();
         req.setNewPassword("newpass1");
-        service.resetPassword(1L, req);
+        service.resetPassword("op001", req);
 
         ArgumentCaptor<AdminUserDo> captor = ArgumentCaptor.forClass(AdminUserDo.class);
         verify(adminUserRepository).update(captor.capture());
@@ -204,11 +204,11 @@ class AdminUserServiceImplTest {
 
     @Test
     void resetPasswordShouldFail7002WhenNotFound() {
-        when(adminUserRepository.findById(9L)).thenReturn(Optional.empty());
+        when(adminUserRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
         var req = new AdminUserResetPasswordDto();
         req.setNewPassword("newpass1");
-        assertThatThrownBy(() -> service.resetPassword(9L, req))
+        assertThatThrownBy(() -> service.resetPassword("ghost", req))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(UserErrorCode.ADMIN_USER_NOT_FOUND);

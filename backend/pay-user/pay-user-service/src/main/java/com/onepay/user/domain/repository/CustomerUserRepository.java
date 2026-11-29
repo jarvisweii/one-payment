@@ -22,11 +22,6 @@ public interface CustomerUserRepository {
     void update(CustomerUserDo user);
 
     /**
-     * 按主键查询普通用户。
-     */
-    Optional<CustomerUserDo> findById(Long id);
-
-    /**
      * 按用户编号查询。
      */
     Optional<CustomerUserDo> findByUserNo(Integer userNo);

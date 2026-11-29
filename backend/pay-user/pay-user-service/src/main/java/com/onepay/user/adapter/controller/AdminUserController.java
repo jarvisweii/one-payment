@@ -55,29 +55,29 @@ public class AdminUserController {
      * 编辑管理端用户基础信息（name/email/phone；username/role 不可变，status 不经此修改）。
      */
     @Operation(summary = "编辑管理端用户")
-    @PutMapping("/{id}")
-    public ApiResponse<AdminUserVo> update(@PathVariable(name = "id") Long id,
+    @PutMapping("/{username}")
+    public ApiResponse<AdminUserVo> update(@PathVariable(name = "username") String username,
                                                 @Valid @RequestBody AdminUserUpdateReqDto request) {
-        return ApiResponse.success(adminUserService.update(id, request));
+        return ApiResponse.success(adminUserService.update(username, request));
     }
 
     /**
      * 启用/禁用切换（1↔0）；超级管理员（用户名 admin）不可禁用（7003）。
      */
     @Operation(summary = "启用/禁用管理端用户")
-    @PostMapping("/{id}/toggle-status")
-    public ApiResponse<AdminUserVo> toggleStatus(@PathVariable(name = "id") Long id) {
-        return ApiResponse.success(adminUserService.toggleStatus(id));
+    @PostMapping("/{username}/toggle-status")
+    public ApiResponse<AdminUserVo> toggleStatus(@PathVariable(name = "username") String username) {
+        return ApiResponse.success(adminUserService.toggleStatus(username));
     }
 
     /**
      * 重置密码：新密码 BCrypt 哈希后存储，无出参数据。
      */
     @Operation(summary = "重置管理端用户密码")
-    @PostMapping("/{id}/reset-password")
-    public ApiResponse<Void> resetPassword(@PathVariable(name = "id") Long id,
+    @PostMapping("/{username}/reset-password")
+    public ApiResponse<Void> resetPassword(@PathVariable(name = "username") String username,
                                            @Valid @RequestBody AdminUserResetPasswordDto request) {
-        adminUserService.resetPassword(id, request);
+        adminUserService.resetPassword(username, request);
         return ApiResponse.success(null);
     }
 }

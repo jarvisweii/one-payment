@@ -46,8 +46,8 @@ class CustomerUserServiceImplTest {
     @InjectMocks
     private CustomerUserServiceImpl service;
 
-    private CustomerUserDo user(long id, int userNo, int status) {
-        return CustomerUserDo.restore(id, userNo, "nick01", "张三", "13800000000", "a@b.com",
+    private CustomerUserDo user(int userNo, int status) {
+        return CustomerUserDo.restore(1L, userNo, "nick01", "张三", "13800000000", "a@b.com",
                 CustomerUserStatus.fromCode(status), 100, "",
                 LocalDateTime.of(2026, 10, 25, 0, 0), null);
     }
@@ -68,7 +68,7 @@ class CustomerUserServiceImplTest {
     @Test
     void pageShouldDelegateFiltersAndMapRecords() {
         when(customerUserRepository.page(anyLong(), anyLong(), any()))
-                .thenReturn(PageResult.of(1, List.of(user(1L, 123456789, 1))));
+                .thenReturn(PageResult.of(1, List.of(user(123456789, 1))));
 
         CustomerUserPageQueryDto request = new CustomerUserPageQueryDto();
         request.setPage(1);
@@ -116,7 +116,7 @@ class CustomerUserServiceImplTest {
     void createShouldRetryWhenUserNoCollides() {
         // 第一次撞库、第二次成功：编排层必须重试生成
         when(customerUserRepository.findByUserNo(anyInt()))
-                .thenReturn(Optional.of(user(1L, 1, 1)))
+                .thenReturn(Optional.of(user(1, 1)))
                 .thenReturn(Optional.empty());
 
         service.create(createReq());
@@ -128,7 +128,7 @@ class CustomerUserServiceImplTest {
 
     @Test
     void updateShouldEditEditableFieldsOnly() {
-        when(customerUserRepository.findById(1L)).thenReturn(Optional.of(user(1L, 123456789, 1)));
+        when(customerUserRepository.findByUserNo(123456789)).thenReturn(Optional.of(user(123456789, 1)));
 
         var req = new CustomerUserUpdateReqDto();
         req.setName("王五");
@@ -136,7 +136,7 @@ class CustomerUserServiceImplTest {
         req.setEmail("w@b.com");
         req.setRemark("新备注");
 
-        var resp = service.update(1L, req);
+        var resp = service.update(123456789, req);
 
         assertThat(resp.getName()).isEqualTo("王五");
         assertThat(resp.getRemark()).isEqualTo("新备注");
@@ -149,9 +149,9 @@ class CustomerUserServiceImplTest {
 
     @Test
     void updateShouldFail7101WhenNotFound() {
-        when(customerUserRepository.findById(9L)).thenReturn(Optional.empty());
+        when(customerUserRepository.findByUserNo(999999998)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.update(9L, new CustomerUserUpdateReqDto()))
+        assertThatThrownBy(() -> service.update(999999998, new CustomerUserUpdateReqDto()))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(UserErrorCode.CUSTOMER_USER_NOT_FOUND);
@@ -159,9 +159,9 @@ class CustomerUserServiceImplTest {
 
     @Test
     void toggleStatusShouldFlipToFrozen() {
-        when(customerUserRepository.findById(1L)).thenReturn(Optional.of(user(1L, 123456789, 1)));
+        when(customerUserRepository.findByUserNo(123456789)).thenReturn(Optional.of(user(123456789, 1)));
 
-        var resp = service.toggleStatus(1L);
+        var resp = service.toggleStatus(123456789);
 
         assertThat(resp.getStatusDesc()).isEqualTo("冻结");
         verify(customerUserRepository).update(any(CustomerUserDo.class));
@@ -169,9 +169,9 @@ class CustomerUserServiceImplTest {
 
     @Test
     void toggleStatusShouldFail7101WhenNotFound() {
-        when(customerUserRepository.findById(9L)).thenReturn(Optional.empty());
+        when(customerUserRepository.findByUserNo(999999998)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.toggleStatus(9L))
+        assertThatThrownBy(() -> service.toggleStatus(999999998))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(UserErrorCode.CUSTOMER_USER_NOT_FOUND);

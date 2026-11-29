@@ -18,8 +18,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class AdminUserVo {
 
-    @Schema(description = "用户ID")
-    private Long id;
 
     @Schema(description = "用户名")
     private String username;

@@ -45,9 +45,9 @@ class CustomerUserControllerTest {
                 .build();
     }
 
-    private CustomerUserVo view(long id, int status) {
+    private CustomerUserVo view(int userNo, int status) {
         return CustomerUserVo.builder()
-                .id(id)
+                .userNo(userNo)
                 .userNo(123456789)
                 .username("nick01")
                 .name("张三")
@@ -66,7 +66,7 @@ class CustomerUserControllerTest {
     @Test
     void pageShouldBindFiltersAndReturnPageResponse() throws Exception {
         when(customerUserService.page(any(CustomerUserPageQueryDto.class)))
-                .thenReturn(Page.of(1, 10, 1L, List.of(view(1L, 1))));
+                .thenReturn(Page.of(1, 10, 1L, List.of(view(123456789, 1))));
 
         mockMvc.perform(get("/api/v1/admin/customer-users")
                         .param("username", "nick")
@@ -96,7 +96,7 @@ class CustomerUserControllerTest {
 
     @Test
     void createShouldReturnApiResponseWithGeneratedUserNo() throws Exception {
-        when(customerUserService.create(any(CustomerUserCreateReqDto.class))).thenReturn(view(1L, 1));
+        when(customerUserService.create(any(CustomerUserCreateReqDto.class))).thenReturn(view(123456789, 1));
 
         mockMvc.perform(post("/api/v1/admin/customer-users")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -126,23 +126,23 @@ class CustomerUserControllerTest {
 
     @Test
     void updateShouldReturnApiResponse() throws Exception {
-        when(customerUserService.update(any(), any(CustomerUserUpdateReqDto.class))).thenReturn(view(1L, 1));
+        when(customerUserService.update(any(), any(CustomerUserUpdateReqDto.class))).thenReturn(view(123456789, 1));
 
-        mockMvc.perform(put("/api/v1/admin/customer-users/1")
+        mockMvc.perform(put("/api/v1/admin/customer-users/123456789")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"王五","phone":"13900000000","email":"w@b.com","remark":"新备注"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.id").value(1));
+                .andExpect(jsonPath("$.data.userNo").value(123456789));
     }
 
     @Test
     void toggleStatusShouldReturnApiResponse() throws Exception {
-        when(customerUserService.toggleStatus(1L)).thenReturn(view(1L, 0));
+        when(customerUserService.toggleStatus(123456789)).thenReturn(view(123456789, 0));
 
-        mockMvc.perform(post("/api/v1/admin/customer-users/1/toggle-status"))
+        mockMvc.perform(post("/api/v1/admin/customer-users/123456789/toggle-status"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.status").value(0));

@@ -22,14 +22,14 @@ public interface AdminUserRepository {
     void update(AdminUserDo user);
 
     /**
-     * 按主键查询管理端用户。
-     */
-    Optional<AdminUserDo> findById(Long id);
-
-    /**
      * 判断用户名是否已存在（唯一键预检）。
      */
     boolean existsByUsername(String username);
+
+    /**
+     * 按用户名查询管理端用户（username 全局唯一，业务定位键）。
+     */
+    Optional<AdminUserDo> findByUsername(String username);
 
     /**
      * 分页查询管理端用户：按 {@link AdminUserPageQuery} 携带的常用列过滤（全部可空，

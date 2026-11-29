@@ -44,11 +44,6 @@ public class CustomerUserRepositoryImpl implements CustomerUserRepository {
     }
 
     @Override
-    public Optional<CustomerUserDo> findById(Long id) {
-        return Optional.ofNullable(userMapper.selectById(id)).map(entityConverter::fromEntity);
-    }
-
-    @Override
     public Optional<CustomerUserDo> findByUserNo(Integer userNo) {
         return Optional.ofNullable(userMapper.selectOne(
                         new LambdaQueryWrapper<CustomerUserPo>()
