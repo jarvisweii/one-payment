@@ -13,13 +13,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.onepay.common.exception.GlobalExceptionHandler;
-import com.onepay.common.page.Page;
-import com.onepay.user.adapter.dto.AdminUserCreateReqDto;
-import com.onepay.user.adapter.dto.AdminUserPageQueryDto;
-import com.onepay.user.adapter.dto.AdminUserResetPasswordDto;
-import com.onepay.user.adapter.dto.AdminUserUpdateReqDto;
-import com.onepay.user.adapter.vo.AdminUserVo;
-import com.onepay.user.app.AdminUserService;
+import com.onepay.user.adapter.converter.AdminUserDtoConverterImpl;
+import com.onepay.user.adapter.converter.AdminUserVoConverterImpl;
+import com.onepay.user.app.AdminUserAppService;
+import com.onepay.user.app.model.AdminUserCreateCmd;
+import com.onepay.user.app.model.AdminUserPageQuery;
+import com.onepay.user.app.model.AdminUserResetPasswordCmd;
+import com.onepay.user.app.model.AdminUserUpdateCmd;
+import com.onepay.user.domain.enums.AdminRole;
+import com.onepay.user.domain.enums.AdminUserStatus;
+import com.onepay.user.domain.model.AdminUserDo;
+import com.onepay.user.domain.repository.PageResult;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,43 +34,36 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
- * AdminUserController standalone MockMvc 测试：
- * 绑定/校验 1001 与各端点 happy path。
+ * AdminUserController standalone MockMvc 测试（adapter 层）：
+ * 参数绑定 / 校验 1001、Dto→Cmd 转换、Do→Vo 视图组装。
+ * <p>app 层 mock 返回领域对象 Do；converter 用编译期生成的真实 Impl。</p>
  */
 class AdminUserControllerTest {
 
-    private AdminUserService adminUserService;
+    private AdminUserAppService adminUserAppService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        adminUserService = mock(AdminUserService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new AdminUserController(adminUserService))
+        adminUserAppService = mock(AdminUserAppService.class);
+        mockMvc = MockMvcBuilders.standaloneSetup(new AdminUserController(adminUserAppService,
+                new AdminUserDtoConverterImpl(), new AdminUserVoConverterImpl()))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 
-    private AdminUserVo view(String username, int status) {
-        return AdminUserVo.builder()
-                .username(username)
-                .username("op001")
-                .name("张三")
-                .role(2)
-                .roleDesc("运营")
-                .email("a@b.com")
-                .phone("13800000000")
-                .status(status)
-                .statusDesc(status == 1 ? "启用" : "禁用")
-                .createdAt(LocalDateTime.of(2026, 10, 25, 0, 0))
-                .build();
+    private AdminUserDo user(String username, int status) {
+        return AdminUserDo.restore(1L, username, "张三", AdminRole.OPERATOR, "a@b.com", "13800000000",
+                "$2a$10hash", AdminUserStatus.fromCode(status), null,
+                LocalDateTime.of(2026, 10, 25, 0, 0), null);
     }
 
     // ==================== 分页 ====================
 
     @Test
     void pageShouldBindFiltersAndReturnPageResponse() throws Exception {
-        when(adminUserService.page(any(AdminUserPageQueryDto.class)))
-                .thenReturn(Page.of(1, 10, 1L, List.of(view("op001", 1))));
+        when(adminUserAppService.page(any(AdminUserPageQuery.class)))
+                .thenReturn(PageResult.of(1, List.of(user("op001", 1))));
 
         mockMvc.perform(get("/api/v1/admin/users")
                         .param("username", "op")
@@ -75,14 +72,14 @@ class AdminUserControllerTest {
                         .param("status", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
-                .andExpect(jsonPath("$.totalPage").value(1))
                 .andExpect(jsonPath("$.list[0].username").value("op001"));
 
-        ArgumentCaptor<AdminUserPageQueryDto> captor = ArgumentCaptor.forClass(AdminUserPageQueryDto.class);
-        verify(adminUserService).page(captor.capture());
-        assertThat(captor.getValue().getUsername()).isEqualTo("op");
-        assertThat(captor.getValue().getRole()).isEqualTo(2);
-        assertThat(captor.getValue().getStatus()).isEqualTo(1);
+        ArgumentCaptor<com.onepay.user.app.model.AdminUserPageQuery> captor =
+                ArgumentCaptor.forClass(com.onepay.user.app.model.AdminUserPageQuery.class);
+        verify(adminUserAppService).page(captor.capture());
+        assertThat(captor.getValue().username()).isEqualTo("op");
+        assertThat(captor.getValue().role()).isEqualTo(2);
+        assertThat(captor.getValue().status()).isEqualTo(1);
     }
 
     @Test
@@ -90,14 +87,14 @@ class AdminUserControllerTest {
         mockMvc.perform(get("/api/v1/admin/users").param("size", "200"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1001));
-        verifyNoInteractions(adminUserService);
+        verifyNoInteractions(adminUserAppService);
     }
 
     // ==================== create ====================
 
     @Test
     void createShouldReturnApiResponse() throws Exception {
-        when(adminUserService.create(any(AdminUserCreateReqDto.class))).thenReturn(view("op001", 1));
+        when(adminUserAppService.create(any(AdminUserCreateCmd.class))).thenReturn(user("op001", 1));
 
         mockMvc.perform(post("/api/v1/admin/users")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -120,14 +117,14 @@ class AdminUserControllerTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1001));
-        verifyNoInteractions(adminUserService);
+        verifyNoInteractions(adminUserAppService);
     }
 
     // ==================== update / toggle / reset-password ====================
 
     @Test
     void updateShouldReturnApiResponse() throws Exception {
-        when(adminUserService.update(any(), any(AdminUserUpdateReqDto.class))).thenReturn(view("op001", 1));
+        when(adminUserAppService.update(any(AdminUserUpdateCmd.class))).thenReturn(user("op001", 1));
 
         mockMvc.perform(put("/api/v1/admin/users/op001")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -141,7 +138,7 @@ class AdminUserControllerTest {
 
     @Test
     void toggleStatusShouldReturnApiResponse() throws Exception {
-        when(adminUserService.toggleStatus("op001")).thenReturn(view("op001", 0));
+        when(adminUserAppService.toggleStatus("op001")).thenReturn(user("op001", 0));
 
         mockMvc.perform(post("/api/v1/admin/users/op001/toggle-status"))
                 .andExpect(status().isOk())
@@ -157,10 +154,11 @@ class AdminUserControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0));
 
-        ArgumentCaptor<AdminUserResetPasswordDto> captor =
-                ArgumentCaptor.forClass(AdminUserResetPasswordDto.class);
-        verify(adminUserService).resetPassword(any(), captor.capture());
-        assertThat(captor.getValue().getNewPassword()).isEqualTo("newpass1");
+        ArgumentCaptor<AdminUserResetPasswordCmd> captor =
+                ArgumentCaptor.forClass(AdminUserResetPasswordCmd.class);
+        verify(adminUserAppService).resetPassword(captor.capture());
+        assertThat(captor.getValue().newPassword()).isEqualTo("newpass1");
+        assertThat(captor.getValue().username()).isEqualTo("op001");
     }
 
     @Test
@@ -170,6 +168,6 @@ class AdminUserControllerTest {
                         .content("{\"newPassword\":\"12345\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1001));
-        verifyNoInteractions(adminUserService);
+        verifyNoInteractions(adminUserAppService);
     }
 }

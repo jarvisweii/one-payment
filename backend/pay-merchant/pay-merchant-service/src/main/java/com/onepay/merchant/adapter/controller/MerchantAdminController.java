@@ -2,14 +2,17 @@ package com.onepay.merchant.adapter.controller;
 
 import com.onepay.common.exception.BusinessException;
 import com.onepay.common.exception.CommonErrorCode;
+import com.onepay.common.page.Page;
 import com.onepay.common.response.ApiResponse;
 import com.onepay.common.response.PageResponse;
+import com.onepay.merchant.adapter.converter.MerchantDtoConverter;
+import com.onepay.merchant.adapter.converter.MerchantVoConverter;
 import com.onepay.merchant.adapter.dto.MerchantAuditReqDto;
 import com.onepay.merchant.adapter.dto.MerchantCreateReqDto;
 import com.onepay.merchant.adapter.dto.MerchantPageQueryDto;
 import com.onepay.merchant.adapter.dto.MerchantUpdateReqDto;
 import com.onepay.merchant.adapter.vo.MerchantVo;
-import com.onepay.merchant.app.MerchantAdminService;
+import com.onepay.merchant.app.MerchantAdminAppService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -27,9 +30,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 商户管理端控制器（adapter 接入适配层）：只做参数绑定/校验与响应组装，业务编排委托 app 层。
- * <p>管理端 URL 约定：统一为 {@code /api/v1/admin/XXX}，由 XXXAdminController 接收，
- * 应用服务位于 {@code app/}。</p>
+ * 商户管理端控制器（adapter 接入适配层）：只做参数绑定 / 校验、Dto→Cmd 转换、
+ * 调用 app 层与 Do→Vo 视图组装，不写业务规则。
+ * <p>管理端 URL 约定：统一为 {@code /api/v1/admin/XXX}，定位键为业务号 merchantNo。</p>
  */
 @Tag(name = "商户管理")
 @RestController
@@ -37,7 +40,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class MerchantAdminController {
 
-    private final MerchantAdminService merchantAdminService;
+    private final MerchantAdminAppService merchantAdminAppService;
+    private final MerchantDtoConverter dtoConverter;
+    private final MerchantVoConverter voConverter;
 
     /**
      * 分页查询商户（管理端）。
@@ -45,7 +50,9 @@ public class MerchantAdminController {
     @Operation(summary = "分页查询商户")
     @GetMapping
     public PageResponse<MerchantVo> page(@Valid MerchantPageQueryDto request) {
-        return PageResponse.of(merchantAdminService.page(request));
+        var result = merchantAdminAppService.page(dtoConverter.toQuery(request));
+        var list = result.records().stream().map(voConverter::toVo).toList();
+        return PageResponse.of(Page.of(request.getPage(), request.getSize(), result.total(), list));
     }
 
     /**
@@ -54,7 +61,7 @@ public class MerchantAdminController {
     @Operation(summary = "新增商户")
     @PostMapping
     public ApiResponse<MerchantVo> create(@Valid @RequestBody MerchantCreateReqDto request) {
-        return ApiResponse.success(merchantAdminService.create(request));
+        return ApiResponse.success(voConverter.toVo(merchantAdminAppService.create(dtoConverter.toCmd(request))));
     }
 
     /**
@@ -63,8 +70,9 @@ public class MerchantAdminController {
     @Operation(summary = "编辑商户")
     @PutMapping("/{merchantNo}")
     public ApiResponse<MerchantVo> update(@PathVariable(name = "merchantNo") Integer merchantNo,
-                                               @Valid @RequestBody MerchantUpdateReqDto request) {
-        return ApiResponse.success(merchantAdminService.update(merchantNo, request));
+                                          @Valid @RequestBody MerchantUpdateReqDto request) {
+        return ApiResponse.success(
+                voConverter.toVo(merchantAdminAppService.update(dtoConverter.toCmd(request, merchantNo))));
     }
 
     /**
@@ -73,17 +81,18 @@ public class MerchantAdminController {
     @Operation(summary = "审核商户")
     @PostMapping("/{merchantNo}/audit")
     public ApiResponse<MerchantVo> audit(@PathVariable(name = "merchantNo") Integer merchantNo,
-                                              @Valid @RequestBody MerchantAuditReqDto request) {
-        return ApiResponse.success(merchantAdminService.audit(merchantNo, request));
+                                         @Valid @RequestBody MerchantAuditReqDto request) {
+        return ApiResponse.success(
+                voConverter.toVo(merchantAdminAppService.audit(dtoConverter.toCmd(request, merchantNo))));
     }
 
     /**
-     * 启用/禁用切换：仅启用↔禁用。
+     * 启用 / 禁用切换：仅启用↔禁用。
      */
-    @Operation(summary = "启用/禁用商户")
+    @Operation(summary = "启用 / 禁用商户")
     @PostMapping("/{merchantNo}/toggle-status")
     public ApiResponse<MerchantVo> toggleStatus(@PathVariable(name = "merchantNo") Integer merchantNo) {
-        return ApiResponse.success(merchantAdminService.toggleStatus(merchantNo));
+        return ApiResponse.success(voConverter.toVo(merchantAdminAppService.toggleStatus(merchantNo)));
     }
 
     /**
@@ -92,7 +101,8 @@ public class MerchantAdminController {
     @Operation(summary = "商户详情")
     @GetMapping("/{merchantNo}")
     public ApiResponse<MerchantVo> detail(@PathVariable(name = "merchantNo") Integer merchantNo) {
-        return ApiResponse.success(merchantAdminService.detail(merchantNo));
+        var merchant = merchantAdminAppService.detail(merchantNo);
+        return ApiResponse.success(voConverter.toVo(merchant, merchantAdminAppService.keyPairs(merchantNo)));
     }
 
     /**
@@ -110,8 +120,8 @@ public class MerchantAdminController {
         if (!"public".equals(part) && !"private".equals(part)) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "密钥部分非法: " + part);
         }
-        MerchantVo merchant = merchantAdminService.detail(merchantNo);
-        String content = merchantAdminService.keyContent(merchantNo, type, part);
+        var merchant = voConverter.toVo(merchantAdminAppService.detail(merchantNo));
+        String content = merchantAdminAppService.keyContent(merchantNo, type, part);
         String filename = merchant.getMerchantNo() + "_" + type + "_" + part + ".txt";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")

@@ -11,10 +11,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.onepay.common.exception.GlobalExceptionHandler;
-import com.onepay.common.page.Page;
-import com.onepay.order.adapter.dto.OrderPageQueryDto;
-import com.onepay.order.adapter.vo.OrderQueryVo;
-import com.onepay.order.app.OrderAdminService;
+import com.onepay.order.adapter.converter.OrderDtoConverterImpl;
+import com.onepay.order.adapter.converter.OrderVoConverterImpl;
+import com.onepay.order.app.OrderAdminAppService;
+import com.onepay.order.app.model.OrderPageQuery;
+import com.onepay.order.domain.enums.OrderStatus;
+import com.onepay.order.domain.model.OrderDo;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,81 +26,93 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
- * OrderAdminController standalone MockMvc 测试（2026-10-25 管理端接入）。
- * <p>覆盖由 OrderControllerTest 迁入的分页用例：
- * 分页默认、显式商户与状态、分页 size 越界 1001。</p>
+ * OrderAdminController standalone MockMvc 测试（adapter 层，2026-10-25 管理端接入）。
+ * <p>覆盖 Dto→Query 转换、Do→Vo 视图组装、分页 size 越界 1001。
+ * app 层 mock 返回领域对象 Do；converter 用编译期生成的真实 Impl。</p>
  */
 class OrderAdminControllerTest {
 
-    private OrderAdminService orderService;
+    private OrderAdminAppService orderAdminAppService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        orderService = mock(OrderAdminService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new OrderAdminController(orderService))
+        orderAdminAppService = mock(OrderAdminAppService.class);
+        mockMvc = MockMvcBuilders.standaloneSetup(new OrderAdminController(orderAdminAppService,
+                new OrderDtoConverterImpl(), new OrderVoConverterImpl()))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
+    }
+
+    private OrderDo savedOrder(int status) {
+        return OrderDo.restore(1L, "P20260101000000123456", 202610251, "OUT-1", 1, 2,
+                OrderStatus.fromCode(status), 100L, 0L, "CNY", "测试商品",
+                "https://notify.example.com", "", "", "",
+                null, null, null,
+                LocalDateTime.of(2026, 1, 1, 0, 0), null);
     }
 
     // ==================== 分页查询 ====================
 
     @Test
     void pageShouldPassParamsThroughWhenMerchantParamAbsent() throws Exception {
-        when(orderService.page(any(OrderPageQueryDto.class)))
-                .thenReturn(Page.of(1, 10, 1L, List.of(orderView(202610251))));
+        when(orderAdminAppService.page(any(OrderPageQuery.class)))
+                .thenReturn(com.onepay.order.domain.repository.PageResult.of(1, List.of(savedOrder(0))));
 
         mockMvc.perform(get("/api/v1/admin/orders"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
-                .andExpect(jsonPath("$.totalPage").value(1))
-                .andExpect(jsonPath("$.list[0].orderNo").value("P20260101000000000001"))
+                .andExpect(jsonPath("$.list[0].orderNo").value("P20260101000000123456"))
                 .andExpect(jsonPath("$.list[0].merchantNo").value(202610251));
 
-        ArgumentCaptor<OrderPageQueryDto> captor = ArgumentCaptor.forClass(OrderPageQueryDto.class);
-        verify(orderService).page(captor.capture());
-        assertThat(captor.getValue().getPage()).isEqualTo(1);
-        assertThat(captor.getValue().getSize()).isEqualTo(10);
-        assertThat(captor.getValue().getMerchantNo()).isNull();
-        assertThat(captor.getValue().getStatus()).isNull();
+        ArgumentCaptor<OrderPageQuery> captor = ArgumentCaptor.forClass(OrderPageQuery.class);
+        verify(orderAdminAppService).page(captor.capture());
+        assertThat(captor.getValue().merchantNo()).isNull();
+        assertThat(captor.getValue().status()).isNull();
+        assertThat(captor.getValue().orderNo()).isNull();
+        assertThat(captor.getValue().outTradeNo()).isNull();
+        assertThat(captor.getValue().payChannel()).isNull();
+        assertThat(captor.getValue().payType()).isNull();
+        assertThat(captor.getValue().subject()).isNull();
+        assertThat(captor.getValue().channelOrderNo()).isNull();
+        assertThat(captor.getValue().createdAtFrom()).isNull();
+        assertThat(captor.getValue().createdAtTo()).isNull();
     }
 
     @Test
-    void pageShouldBindCommonFilterFieldsIntoRequestObject() throws Exception {
-        when(orderService.page(any(OrderPageQueryDto.class)))
-                .thenReturn(Page.of(2, 5, 1L, List.of(orderView(202610251))));
+    void pageWithFiltersShouldMapAllCommonFields() throws Exception {
+        when(orderAdminAppService.page(any(OrderPageQuery.class)))
+                .thenReturn(com.onepay.order.domain.repository.PageResult.of(1,
+                        List.of(savedOrder(OrderStatus.PART_REFUNDED.getCode()))));
 
         mockMvc.perform(get("/api/v1/admin/orders")
-                        .param("page", "2")
-                        .param("size", "5")
-                        .param("orderNo", "P20260101000000000001")
+                        .param("orderNo", "P20260101000000123456")
                         .param("merchantNo", "202610251")
                         .param("outTradeNo", "OUT-1")
-                        .param("status", "0")
+                        .param("status", "6")
                         .param("payChannel", "1")
                         .param("payType", "2")
-                        .param("subject", "商品A")
+                        .param("subject", "测试商品")
                         .param("channelOrderNo", "CH-1")
                         .param("createdAtFrom", "2026-01-01 00:00:00")
                         .param("createdAtTo", "2026-01-31 23:59:59"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total").value(1));
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.list[0].statusDesc").value("已部分退款"));
 
-        ArgumentCaptor<OrderPageQueryDto> captor = ArgumentCaptor.forClass(OrderPageQueryDto.class);
-        verify(orderService).page(captor.capture());
-        OrderPageQueryDto bound = captor.getValue();
-        assertThat(bound.getPage()).isEqualTo(2);
-        assertThat(bound.getSize()).isEqualTo(5);
-        assertThat(bound.getOrderNo()).isEqualTo("P20260101000000000001");
-        assertThat(bound.getMerchantNo()).isEqualTo(202610251);
-        assertThat(bound.getOutTradeNo()).isEqualTo("OUT-1");
-        assertThat(bound.getStatus()).isZero();
-        assertThat(bound.getPayChannel()).isEqualTo(1);
-        assertThat(bound.getPayType()).isEqualTo(2);
-        assertThat(bound.getSubject()).isEqualTo("商品A");
-        assertThat(bound.getChannelOrderNo()).isEqualTo("CH-1");
-        assertThat(bound.getCreatedAtFrom()).isEqualTo("2026-01-01 00:00:00");
-        assertThat(bound.getCreatedAtTo()).isEqualTo("2026-01-31 23:59:59");
+        ArgumentCaptor<OrderPageQuery> captor = ArgumentCaptor.forClass(OrderPageQuery.class);
+        verify(orderAdminAppService).page(captor.capture());
+        OrderPageQuery query = captor.getValue();
+        // 6-已部分退款：同表 status 原样精确过滤，不做任何状态映射
+        assertThat(query.status()).isEqualTo(OrderStatus.PART_REFUNDED.getCode());
+        assertThat(query.orderNo()).isEqualTo("P20260101000000123456");
+        assertThat(query.outTradeNo()).isEqualTo("OUT-1");
+        assertThat(query.payChannel()).isEqualTo(1);
+        assertThat(query.payType()).isEqualTo(2);
+        assertThat(query.subject()).isEqualTo("测试商品");
+        assertThat(query.channelOrderNo()).isEqualTo("CH-1");
+        assertThat(query.createdAtFrom()).isEqualTo(LocalDateTime.of(2026, 1, 1, 0, 0, 0));
+        assertThat(query.createdAtTo()).isEqualTo(LocalDateTime.of(2026, 1, 31, 23, 59, 59));
     }
 
     @Test
@@ -106,19 +120,6 @@ class OrderAdminControllerTest {
         mockMvc.perform(get("/api/v1/admin/orders").param("size", "200"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1001));
-
-        verifyNoInteractions(orderService);
-    }
-
-    // ==================== 样例 ====================
-
-    /**
-     * 订单查询视图样例：20 个字段与 {@link OrderQueryVo} 全参构造一一对应。
-     */
-    private OrderQueryVo orderView(Integer merchantNo) {
-        LocalDateTime now = LocalDateTime.of(2026, 1, 1, 0, 0);
-        return new OrderQueryVo("P20260101000000000001", "OUT-P", merchantNo, 1, 2, 0,
-                "待支付", 100L, 0L, "CNY", "商品A", null,
-                null, null, null, now.plusHours(2), null, null, now, now);
+        verifyNoInteractions(orderAdminAppService);
     }
 }

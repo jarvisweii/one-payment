@@ -13,12 +13,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.onepay.common.exception.GlobalExceptionHandler;
-import com.onepay.common.page.Page;
-import com.onepay.user.adapter.dto.CustomerUserCreateReqDto;
-import com.onepay.user.adapter.dto.CustomerUserPageQueryDto;
-import com.onepay.user.adapter.dto.CustomerUserUpdateReqDto;
-import com.onepay.user.adapter.vo.CustomerUserVo;
-import com.onepay.user.app.CustomerUserService;
+import com.onepay.user.adapter.converter.CustomerUserDtoConverterImpl;
+import com.onepay.user.adapter.converter.CustomerUserVoConverterImpl;
+import com.onepay.user.app.CustomerUserAppService;
+import com.onepay.user.app.model.CustomerUserCreateCmd;
+import com.onepay.user.app.model.CustomerUserPageQuery;
+import com.onepay.user.app.model.CustomerUserUpdateCmd;
+import com.onepay.user.domain.enums.CustomerUserStatus;
+import com.onepay.user.domain.model.CustomerUserDo;
+import com.onepay.user.domain.repository.PageResult;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,44 +32,36 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
- * CustomerUserController standalone MockMvc 测试：
- * 绑定/校验 1001 与各端点 happy path。
+ * CustomerUserController standalone MockMvc 测试（adapter 层）：
+ * 参数绑定 / 校验 1001、Dto→Cmd 转换、Do→Vo 视图组装。
+ * <p>app 层 mock 返回领域对象 Do；converter 用编译期生成的真实 Impl。</p>
  */
 class CustomerUserControllerTest {
 
-    private CustomerUserService customerUserService;
+    private CustomerUserAppService customerUserAppService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        customerUserService = mock(CustomerUserService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new CustomerUserController(customerUserService))
+        customerUserAppService = mock(CustomerUserAppService.class);
+        mockMvc = MockMvcBuilders.standaloneSetup(new CustomerUserController(customerUserAppService,
+                new CustomerUserDtoConverterImpl(), new CustomerUserVoConverterImpl()))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 
-    private CustomerUserVo view(int userNo, int status) {
-        return CustomerUserVo.builder()
-                .userNo(userNo)
-                .userNo(123456789)
-                .username("nick01")
-                .name("张三")
-                .phone("13800000000")
-                .email("a@b.com")
-                .status(status)
-                .statusDesc(status == 1 ? "正常" : "冻结")
-                .merchantNo(100)
-                .remark("")
-                .createdAt(LocalDateTime.of(2026, 10, 25, 0, 0))
-                .build();
+    private CustomerUserDo user(int userNo, int status) {
+        return CustomerUserDo.restore(1L, userNo, "nick01", "张三", "13800000000", "a@b.com",
+                CustomerUserStatus.fromCode(status), 100, "",
+                LocalDateTime.of(2026, 10, 25, 0, 0), null);
     }
 
     // ==================== 分页 ====================
 
     @Test
     void pageShouldBindFiltersAndReturnPageResponse() throws Exception {
-        when(customerUserService.page(any(CustomerUserPageQueryDto.class)))
-                .thenReturn(Page.of(1, 10, 1L, List.of(view(123456789, 1))));
+        when(customerUserAppService.page(any(CustomerUserPageQuery.class)))
+                .thenReturn(PageResult.of(1, List.of(user(123456789, 1))));
 
         mockMvc.perform(get("/api/v1/admin/customer-users")
                         .param("username", "nick")
@@ -77,11 +72,11 @@ class CustomerUserControllerTest {
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.list[0].userNo").value(123456789));
 
-        ArgumentCaptor<CustomerUserPageQueryDto> captor =
-                ArgumentCaptor.forClass(CustomerUserPageQueryDto.class);
-        verify(customerUserService).page(captor.capture());
-        assertThat(captor.getValue().getUsername()).isEqualTo("nick");
-        assertThat(captor.getValue().getMerchantNo()).isEqualTo(100);
+        ArgumentCaptor<CustomerUserPageQuery> captor =
+                ArgumentCaptor.forClass(CustomerUserPageQuery.class);
+        verify(customerUserAppService).page(captor.capture());
+        assertThat(captor.getValue().username()).isEqualTo("nick");
+        assertThat(captor.getValue().merchantNo()).isEqualTo(100);
     }
 
     @Test
@@ -89,14 +84,14 @@ class CustomerUserControllerTest {
         mockMvc.perform(get("/api/v1/admin/customer-users").param("size", "200"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1001));
-        verifyNoInteractions(customerUserService);
+        verifyNoInteractions(customerUserAppService);
     }
 
     // ==================== create ====================
 
     @Test
     void createShouldReturnApiResponseWithGeneratedUserNo() throws Exception {
-        when(customerUserService.create(any(CustomerUserCreateReqDto.class))).thenReturn(view(123456789, 1));
+        when(customerUserAppService.create(any(CustomerUserCreateCmd.class))).thenReturn(user(123456789, 1));
 
         mockMvc.perform(post("/api/v1/admin/customer-users")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -119,14 +114,14 @@ class CustomerUserControllerTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1001));
-        verifyNoInteractions(customerUserService);
+        verifyNoInteractions(customerUserAppService);
     }
 
     // ==================== update / toggle ====================
 
     @Test
     void updateShouldReturnApiResponse() throws Exception {
-        when(customerUserService.update(any(), any(CustomerUserUpdateReqDto.class))).thenReturn(view(123456789, 1));
+        when(customerUserAppService.update(any(CustomerUserUpdateCmd.class))).thenReturn(user(123456789, 1));
 
         mockMvc.perform(put("/api/v1/admin/customer-users/123456789")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -140,7 +135,7 @@ class CustomerUserControllerTest {
 
     @Test
     void toggleStatusShouldReturnApiResponse() throws Exception {
-        when(customerUserService.toggleStatus(123456789)).thenReturn(view(123456789, 0));
+        when(customerUserAppService.toggleStatus(123456789)).thenReturn(user(123456789, 0));
 
         mockMvc.perform(post("/api/v1/admin/customer-users/123456789/toggle-status"))
                 .andExpect(status().isOk())

@@ -15,14 +15,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.onepay.common.exception.GlobalExceptionHandler;
-import com.onepay.common.page.Page;
+import com.onepay.merchant.adapter.converter.MerchantDtoConverterImpl;
+import com.onepay.merchant.adapter.converter.MerchantVoConverterImpl;
 import com.onepay.merchant.adapter.dto.MerchantAuditReqDto;
-import com.onepay.merchant.adapter.dto.MerchantCreateReqDto;
-import com.onepay.merchant.adapter.dto.MerchantPageQueryDto;
-import com.onepay.merchant.adapter.dto.MerchantUpdateReqDto;
-import com.onepay.merchant.adapter.vo.MerchantVo;
-import com.onepay.merchant.app.MerchantAdminService;
+import com.onepay.merchant.app.MerchantAdminAppService;
+import com.onepay.merchant.app.model.MerchantAuditCmd;
+import com.onepay.merchant.app.model.MerchantCreateCmd;
+import com.onepay.merchant.app.model.MerchantUpdateCmd;
+import com.onepay.merchant.domain.enums.MerchantStatus;
+import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
+import com.onepay.merchant.domain.repository.PageResult;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,43 +37,35 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * MerchantAdminController standalone MockMvc 测试（adapter 层）：
- * 绑定/校验 1001 与各端点 happy path（含密钥下载附件头）。
+ * 参数绑定 / 校验 1001、Dto→Cmd 转换、Do→Vo 视图组装与密钥下载附件头。
+ * <p>app 层 mock 返回领域对象 Do；converter 用编译期生成的真实 Impl。</p>
  */
 class MerchantAdminControllerTest {
 
-    private MerchantAdminService merchantAdminService;
+    private MerchantAdminAppService merchantAdminAppService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        merchantAdminService = mock(MerchantAdminService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new MerchantAdminController(merchantAdminService))
+        merchantAdminAppService = mock(MerchantAdminAppService.class);
+        mockMvc = MockMvcBuilders.standaloneSetup(new MerchantAdminController(merchantAdminAppService,
+                new MerchantDtoConverterImpl(), new MerchantVoConverterImpl()))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 
-    private MerchantVo view(int merchantNo, int status) {
-        return MerchantVo.builder()
-                .merchantNo(merchantNo)
-                .merchantNo(merchantNo)
-                .name("测试商户")
-                .contact("张三")
-                .phone("13800000000")
-                .email("a@b.com")
-                .feeRate(60)
-                .status(status)
-                .statusDesc(status == 0 ? "待审核" : status == 1 ? "启用" : status == 2 ? "禁用" : "审核拒绝")
-                .remark("")
-                .createdAt(LocalDateTime.of(2026, 10, 25, 0, 0))
-                .build();
+    private MerchantDo merchantDo(int status) {
+        return MerchantDo.restore(1L, 202610251, "测试商户", "张三", "13800000000", "a@b.com",
+                60, MerchantStatus.fromCode(status), "",
+                null, "", LocalDateTime.of(2026, 10, 25, 0, 0), null);
     }
 
     // ==================== 分页 ====================
 
     @Test
     void pageShouldBindFiltersAndReturnPageResponse() throws Exception {
-        when(merchantAdminService.page(any(MerchantPageQueryDto.class)))
-                .thenReturn(Page.of(1, 10, 1L, List.of(view(202610251, 0))));
+        when(merchantAdminAppService.page(any()))
+                .thenReturn(PageResult.of(1, List.of(merchantDo(0))));
 
         mockMvc.perform(get("/api/v1/admin/merchants")
                         .param("name", "测试")
@@ -79,14 +74,14 @@ class MerchantAdminControllerTest {
                         .param("createdAtTo", "2026-10-31 23:59:59"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
-                .andExpect(jsonPath("$.totalPage").value(1))
                 .andExpect(jsonPath("$.list[0].merchantNo").value(202610251));
 
-        ArgumentCaptor<MerchantPageQueryDto> captor = ArgumentCaptor.forClass(MerchantPageQueryDto.class);
-        verify(merchantAdminService).page(captor.capture());
-        assertThat(captor.getValue().getName()).isEqualTo("测试");
-        assertThat(captor.getValue().getStatus()).isZero();
-        assertThat(captor.getValue().getCreatedAtFrom()).isEqualTo("2026-10-01 00:00:00");
+        ArgumentCaptor<com.onepay.merchant.app.model.MerchantPageQuery> captor =
+                ArgumentCaptor.forClass(com.onepay.merchant.app.model.MerchantPageQuery.class);
+        verify(merchantAdminAppService).page(captor.capture());
+        assertThat(captor.getValue().name()).isEqualTo("测试");
+        assertThat(captor.getValue().status()).isZero();
+        assertThat(captor.getValue().createdAtFrom()).isEqualTo(LocalDateTime.of(2026, 10, 1, 0, 0));
     }
 
     @Test
@@ -94,14 +89,14 @@ class MerchantAdminControllerTest {
         mockMvc.perform(get("/api/v1/admin/merchants").param("size", "200"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1001));
-        verifyNoInteractions(merchantAdminService);
+        verifyNoInteractions(merchantAdminAppService);
     }
 
     // ==================== create ====================
 
     @Test
     void createShouldReturnApiResponse() throws Exception {
-        when(merchantAdminService.create(any(MerchantCreateReqDto.class))).thenReturn(view(202610251, 0));
+        when(merchantAdminAppService.create(any(MerchantCreateCmd.class))).thenReturn(merchantDo(0));
 
         mockMvc.perform(post("/api/v1/admin/merchants")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -124,14 +119,15 @@ class MerchantAdminControllerTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1001));
-        verifyNoInteractions(merchantAdminService);
+        verifyNoInteractions(merchantAdminAppService);
     }
 
     // ==================== update / audit / toggle / detail ====================
 
     @Test
     void updateShouldReturnApiResponse() throws Exception {
-        when(merchantAdminService.update(any(), any(MerchantUpdateReqDto.class))).thenReturn(view(202610251, 0));
+        when(merchantAdminAppService.update(any(MerchantUpdateCmd.class)))
+                .thenReturn(merchantDo(0));
 
         mockMvc.perform(put("/api/v1/admin/merchants/202610251")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -145,7 +141,8 @@ class MerchantAdminControllerTest {
 
     @Test
     void auditShouldReturnApiResponse() throws Exception {
-        when(merchantAdminService.audit(any(), any(MerchantAuditReqDto.class))).thenReturn(view(202610251, 1));
+        when(merchantAdminAppService.audit(any(MerchantAuditCmd.class)))
+                .thenReturn(merchantDo(1));
 
         mockMvc.perform(post("/api/v1/admin/merchants/202610251/audit")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -154,9 +151,10 @@ class MerchantAdminControllerTest {
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.status").value(1));
 
-        ArgumentCaptor<MerchantAuditReqDto> captor = ArgumentCaptor.forClass(MerchantAuditReqDto.class);
-        verify(merchantAdminService).audit(any(), captor.capture());
-        assertThat(captor.getValue().getApproved()).isTrue();
+        ArgumentCaptor<MerchantAuditCmd> captor = ArgumentCaptor.forClass(MerchantAuditCmd.class);
+        verify(merchantAdminAppService).audit(captor.capture());
+        assertThat(captor.getValue().approved()).isTrue();
+        assertThat(captor.getValue().merchantNo()).isEqualTo(202610251);
     }
 
     @Test
@@ -166,12 +164,12 @@ class MerchantAdminControllerTest {
                         .content("{}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1001));
-        verifyNoInteractions(merchantAdminService);
+        verifyNoInteractions(merchantAdminAppService);
     }
 
     @Test
     void toggleStatusShouldReturnApiResponse() throws Exception {
-        when(merchantAdminService.toggleStatus(202610251)).thenReturn(view(202610251, 2));
+        when(merchantAdminAppService.toggleStatus(202610251)).thenReturn(merchantDo(2));
 
         mockMvc.perform(post("/api/v1/admin/merchants/202610251/toggle-status"))
                 .andExpect(status().isOk())
@@ -181,29 +179,26 @@ class MerchantAdminControllerTest {
 
     @Test
     void detailShouldReturnApiResponseWithKeyPairSummaryOnly() throws Exception {
-        MerchantVo resp = view(202610251, 1);
-        resp.setKeyPairs(List.of(com.onepay.merchant.adapter.vo.MerchantKeyPairVo.builder()
-                .type(MerchantKeyPairDo.TYPE_MERCHANT)
-                .typeDesc("商户密钥对")
-                .publicKey("PUB")
-                .hasPrivateKey(true)
-                .build()));
-        when(merchantAdminService.detail(202610251)).thenReturn(resp);
+        when(merchantAdminAppService.detail(202610251)).thenReturn(merchantDo(1));
+        when(merchantAdminAppService.keyPairs(202610251)).thenReturn(List.of(
+                MerchantKeyPairDo.restore(202610251, MerchantKeyPairDo.TYPE_MERCHANT,
+                        "PUB", "SECRET-KEY", null, null)));
 
         mockMvc.perform(get("/api/v1/admin/merchants/202610251"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.keyPairs[0].publicKey").value("PUB"))
                 .andExpect(jsonPath("$.data.keyPairs[0].hasPrivateKey").value(true))
-                .andExpect(jsonPath("$.data.keyPairs[0].privateKey").doesNotExist());
+                .andExpect(jsonPath("$.data.keyPairs[0].privateKey").doesNotExist())
+                .andExpect(jsonPath("$.data.privateKey").doesNotExist());
     }
 
     // ==================== 密钥下载 ====================
 
     @Test
     void downloadKeyShouldReturnTextAttachment() throws Exception {
-        when(merchantAdminService.detail(202610251)).thenReturn(view(202610251, 1));
-        when(merchantAdminService.keyContent(202610251, MerchantKeyPairDo.TYPE_MERCHANT, "public"))
+        when(merchantAdminAppService.detail(202610251)).thenReturn(merchantDo(1));
+        when(merchantAdminAppService.keyContent(202610251, MerchantKeyPairDo.TYPE_MERCHANT, "public"))
                 .thenReturn("PUB-KEY-CONTENT");
 
         mockMvc.perform(get("/api/v1/admin/merchants/202610251/keys/1/download").param("part", "public"))
@@ -218,6 +213,6 @@ class MerchantAdminControllerTest {
         mockMvc.perform(get("/api/v1/admin/merchants/202610251/keys/1/download").param("part", "other"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1001));
-        verifyNoInteractions(merchantAdminService);
+        verifyNoInteractions(merchantAdminAppService);
     }
 }

@@ -2,6 +2,7 @@ package com.onepay.order.adapter.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -13,13 +14,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.onepay.common.exception.BusinessException;
 import com.onepay.common.exception.GlobalExceptionHandler;
-import com.onepay.order.adapter.dto.OrderBatchCreateReqDto;
-import com.onepay.order.adapter.vo.OrderBatchCreateVo;
-import com.onepay.order.adapter.vo.OrderCreateVo;
-import com.onepay.order.adapter.vo.OrderQueryVo;
-import com.onepay.order.app.OrderService;
+import com.onepay.order.adapter.converter.OrderDtoConverterImpl;
+import com.onepay.order.adapter.converter.OrderVoConverterImpl;
+import com.onepay.order.app.OrderAppService;
+import com.onepay.order.app.model.OrderCreateCmd;
 import com.onepay.order.domain.enums.OrderErrorCode;
-import com.onepay.order.domain.enums.OrderType;
+import com.onepay.order.domain.model.OrderDo;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,36 +30,36 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
- * OrderController standalone MockMvc 测试（2026-10-23 创建+查询单控制器）。
- * <p>覆盖创建/批量端点（请求体不含 orderType、参数校验 1001），
- * 以及由原查询控制器测试迁入的查询用例：单查 200、单查 3001。
- * 2026-10-25 分页用例迁至 {@link OrderAdminControllerTest}（管理端接入）。
- * 原 orderType / 单号前缀 / "暂未提供" 用例随统一查询口径一并删除。</p>
+ * OrderController standalone MockMvc 测试（adapter 层）：
+ * 参数绑定 / 校验 1001、Dto→Cmd 转换、Do→Vo 视图组装。
+ * <p>app 层 mock 返回领域对象 Do；converter 用编译期生成的真实 Impl。</p>
  */
 class OrderControllerTest {
 
-    private OrderService orderService;
+    private OrderAppService orderAppService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        orderService = mock(OrderService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new OrderController(orderService))
+        orderAppService = mock(OrderAppService.class);
+        mockMvc = MockMvcBuilders.standaloneSetup(new OrderController(orderAppService,
+                new OrderDtoConverterImpl(), new OrderVoConverterImpl()))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
+    }
+
+    private OrderDo orderDo(String orderNo, int status) {
+        return OrderDo.restore(1L, orderNo, 202610251, "OUT-1", 1, 2,
+                com.onepay.order.domain.enums.OrderStatus.fromCode(status), 100L, 0L, "CNY", "商品A",
+                null, "", "", "", null, null, null,
+                LocalDateTime.of(2026, 1, 1, 0, 0), null);
     }
 
     // ==================== 创建 / 批量创建 ====================
 
     @Test
     void createShouldReturnCreatedOrder() throws Exception {
-        when(orderService.create(any()))
-                .thenReturn(OrderCreateVo.builder()
-                        .orderType(OrderType.ORDER.getCode())
-                        .orderNo("P20260101000000000001")
-                        .outTradeNo("OUT-1").merchantNo(202610251).amount(100L)
-                        .status(0).statusDesc("待支付")
-                        .build());
+        when(orderAppService.create(any(OrderCreateCmd.class))).thenReturn(orderDo("P20260101000000000001", 0));
 
         mockMvc.perform(post("/api/v1/orders")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -73,13 +73,13 @@ class OrderControllerTest {
                 .andExpect(jsonPath("$.data.orderNo").value("P20260101000000000001"))
                 .andExpect(jsonPath("$.data.statusDesc").value("待支付"));
 
-        var captor = ArgumentCaptor.forClass(com.onepay.order.adapter.dto.OrderCreateReqDto.class);
-        verify(orderService).create(captor.capture());
-        assertThat(captor.getValue().getOutTradeNo()).isEqualTo("OUT-1");
+        var captor = ArgumentCaptor.forClass(OrderCreateCmd.class);
+        verify(orderAppService).create(captor.capture());
+        assertThat(captor.getValue().outTradeNo()).isEqualTo("OUT-1");
     }
 
     @Test
-    void createShouldFail1001WhenInheritedFieldInvalid() throws Exception {
+    void createShouldFail1001WhenAmountInvalid() throws Exception {
         mockMvc.perform(post("/api/v1/orders")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -89,24 +89,15 @@ class OrderControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1001));
 
-        verify(orderService, never()).create(any());
+        verify(orderAppService, never()).create(any());
     }
 
     @Test
-    void batchCreateShouldSucceedWithoutOrderTypeOnElements() throws Exception {
-        OrderBatchCreateVo batch = OrderBatchCreateVo.builder()
-                .orders(List.of(
-                        OrderCreateVo.builder().orderType(1).orderNo("P20260101000000000001")
-                                .outTradeNo("OUT-1").merchantNo(202610251).amount(100L)
-                                .status(0).statusDesc("待支付").build(),
-                        OrderCreateVo.builder().orderType(1).orderNo("P20260101000000000002")
-                                .outTradeNo("OUT-2").merchantNo(202610251).amount(200L)
-                                .status(0).statusDesc("待支付").build()))
-                .successCount(2)
-                .build();
-        when(orderService.createBatch(any())).thenReturn(batch);
+    void batchCreateShouldConvertAndAssembleResponse() throws Exception {
+        when(orderAppService.createBatch(anyList())).thenReturn(List.of(
+                orderDo("P20260101000000000001", 0),
+                orderDo("P20260101000000000002", 0)));
 
-        // 2026-10-23 定案：元素不再需要 orderType（基类已无该字段与多态注解）
         mockMvc.perform(post("/api/v1/orders/batch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -119,10 +110,11 @@ class OrderControllerTest {
                 .andExpect(jsonPath("$.data.successCount").value(2))
                 .andExpect(jsonPath("$.data.orders.length()").value(2));
 
-        var captor = ArgumentCaptor.forClass(OrderBatchCreateReqDto.class);
-        verify(orderService).createBatch(captor.capture());
-        assertThat(captor.getValue().getOrders()).hasSize(2);
-        assertThat(captor.getValue().getOrders().get(0).getOutTradeNo()).isEqualTo("OUT-1");
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<OrderCreateCmd>> captor = ArgumentCaptor.forClass(List.class);
+        verify(orderAppService).createBatch(captor.capture());
+        assertThat(captor.getValue()).extracting(OrderCreateCmd::outTradeNo)
+                .containsExactly("OUT-1", "OUT-2");
     }
 
     @Test
@@ -133,7 +125,7 @@ class OrderControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1001));
 
-        verify(orderService, never()).createBatch(any());
+        verify(orderAppService, never()).createBatch(any());
     }
 
     @Test
@@ -149,15 +141,14 @@ class OrderControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(1001));
 
-        verify(orderService, never()).createBatch(any());
+        verify(orderAppService, never()).createBatch(any());
     }
 
     // ==================== 单查 ====================
 
     @Test
     void findByOrderNoShouldReturnOrderView() throws Exception {
-        when(orderService.findByOrderNo("P20260101000000000001"))
-                .thenReturn(orderView(202610251));
+        when(orderAppService.findByOrderNo("P20260101000000000001")).thenReturn(orderDo("P20260101000000000001", 0));
 
         mockMvc.perform(get("/api/v1/orders/P20260101000000000001"))
                 .andExpect(status().isOk())
@@ -169,23 +160,11 @@ class OrderControllerTest {
 
     @Test
     void findByOrderNoShouldFail3001WhenAbsent() throws Exception {
-        when(orderService.findByOrderNo("P20260101000000009999"))
+        when(orderAppService.findByOrderNo("P20260101000000009999"))
                 .thenThrow(new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
 
         mockMvc.perform(get("/api/v1/orders/P20260101000000009999"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(3001));
-    }
-
-    // ==================== 样例 ====================
-
-    /**
-     * 订单查询视图样例：20 个字段与 {@link OrderQueryVo} 全参构造一一对应。
-     */
-    private OrderQueryVo orderView(Integer merchantNo) {
-        LocalDateTime now = LocalDateTime.of(2026, 1, 1, 0, 0);
-        return new OrderQueryVo("P20260101000000000001", "OUT-P", merchantNo, 1, 2, 0,
-                "待支付", 100L, 0L, "CNY", "商品A", null,
-                null, null, null, now.plusHours(2), null, null, now, now);
     }
 }

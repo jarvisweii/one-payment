@@ -68,7 +68,7 @@ com.onepay.xxx/
 │   ├── dto/            面向前端的 HTTP 入参契约（Dto，record）
 │   ├── vo/             面向前端的视图（Vo，出参）
 │   └── converter/      Dto↔Cmd、Do→Vo 转换（MapStructPlus）
-├── app/              应用层：用例编排，不承载业务规则
+├── app/              应用层：用例编排（XxxAppService / XxxAppServiceImpl），不承载业务规则
 ├── domain/           领域层：业务规则唯一归属地
 │   ├── model/          充血领域实体（行为方法承载状态迁移）
 │   ├── service/        领域服务（跨实体业务逻辑）
@@ -95,7 +95,7 @@ com.onepay.xxx/
 ### 4.2 各层职责与禁止事项
 
 - **adapter**：只做协议适配——参数绑定与 JSR-380 校验、认证凭证提取、`XxxDto → XxxCmd` 与 `XxxDo → XxxVo` 转换（MapStructPlus）、调用 app、响应组装与错误码映射；不写业务规则。Dubbo 实现（`rpc/`）与本服务 api 模块接口一一对应。
-- **app**：编排用例——事务边界（`@Transactional(rollbackFor = Exception.class)`）、入参 `XxxCmd` 委托领域工厂组装 Do、调度 domain 领域服务 / 实体行为、经 repository / gateway 接口取数、返回 Do；不写业务规则（校验、状态迁移、业务判定归 domain）。并发状态推进（回调 / 运维触发）用「`SELECT ... FOR UPDATE` 行锁 + 终态幂等（已是目标终态直接返回，相反终态抛域状态异常）」模式。
+- **app**：编排用例——应用服务统一命名 `XxxAppService` / `XxxAppServiceImpl`（管理端口径 `XxxAdminAppService`）；事务边界（`@Transactional(rollbackFor = Exception.class)`）、入参 `XxxCmd` 委托领域工厂组装 Do、调度 domain 领域服务 / 实体行为、经 repository / gateway 接口取数、返回 Do；不写业务规则（校验、状态迁移、业务判定归 domain）。并发状态推进（回调 / 运维触发）用「`SELECT ... FOR UPDATE` 行锁 + 终态幂等（已是目标终态直接返回，相反终态抛域状态异常）」模式。
 - **domain**：业务规则唯一归属——充血实体、领域服务、repository / gateway 接口、领域枚举。
 - **infrastructure**：技术实现——repositoryImpl（MyBatis-Plus，Wrapper / 分页细节封死在 Impl）、cache、client、mq producer、config；mapper / entity / SQL 细节不出本层。
 

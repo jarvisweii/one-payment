@@ -1,9 +1,12 @@
 package com.onepay.order.adapter.controller;
 
+import com.onepay.common.page.Page;
 import com.onepay.common.response.PageResponse;
+import com.onepay.order.adapter.converter.OrderDtoConverter;
+import com.onepay.order.adapter.converter.OrderVoConverter;
 import com.onepay.order.adapter.dto.OrderPageQueryDto;
 import com.onepay.order.adapter.vo.OrderQueryVo;
-import com.onepay.order.app.OrderAdminService;
+import com.onepay.order.app.OrderAdminAppService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -13,10 +16,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 订单管理端控制器。
- * <p>管理端 URL 约定：统一为 {@code /api/v1/admin/XXX}，后续管理端请求
- * 一律由各域的 XXXAdminController 接收。本控制器当前仅承载查询/运营类端点，
- * 创建类端点仍留在 {@link OrderController}。</p>
+ * 订单管理端控制器（adapter 接入适配层）：只做参数绑定 / 校验、Dto→Query 转换、
+ * 调用 app 层与 Do→Vo 视图组装，不写业务规则。
+ * <p>管理端 URL 约定：统一为 {@code /api/v1/admin/XXX}。</p>
  */
 @Tag(name = "订单管理")
 @RestController
@@ -24,17 +26,18 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class OrderAdminController {
 
-    private final OrderAdminService orderAdminService;
+    private final OrderAdminAppService orderAdminAppService;
+    private final OrderDtoConverter dtoConverter;
+    private final OrderVoConverter voConverter;
 
     /**
-     * 分页查询订单（管理端）。
-     * <p>入参 {@link OrderPageQueryDto} 与原 {@code /api/v1/orders} 分页端点一致；
-     * 出参 {@link PageResponse}，内容为订单域视图 {@link OrderQueryVo}。</p>
+     * 分页查询订单（管理端，单表口径，创建时间倒序）。
      */
     @Operation(summary = "分页查询订单")
     @GetMapping
     public PageResponse<OrderQueryVo> page(@Valid OrderPageQueryDto request) {
-        return PageResponse.of(orderAdminService.page(request));
+        var result = orderAdminAppService.page(dtoConverter.toQuery(request));
+        var list = result.records().stream().map(voConverter::toQuerySimpleVo).toList();
+        return PageResponse.of(Page.of(request.getPage(), request.getSize(), result.total(), list));
     }
-
 }
