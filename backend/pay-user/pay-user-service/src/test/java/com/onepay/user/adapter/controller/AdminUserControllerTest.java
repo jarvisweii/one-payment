@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.onepay.common.exception.GlobalExceptionHandler;
+import com.onepay.common.page.PageResult;
 import com.onepay.user.adapter.converter.AdminUserDtoConverterImpl;
 import com.onepay.user.adapter.converter.AdminUserVoConverterImpl;
 import com.onepay.user.app.AdminUserAppService;
@@ -23,7 +24,6 @@ import com.onepay.user.app.model.AdminUserUpdateCmd;
 import com.onepay.user.domain.enums.AdminRole;
 import com.onepay.user.domain.enums.AdminUserStatus;
 import com.onepay.user.domain.model.AdminUserDo;
-import com.onepay.user.domain.model.PageResult;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;

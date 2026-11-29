@@ -1,7 +1,7 @@
 package com.onepay.user.domain.repository;
 
+import com.onepay.common.page.PageResult;
 import com.onepay.user.domain.model.AdminUserDo;
-import com.onepay.user.domain.model.PageResult;
 import java.util.Optional;
 
 /**

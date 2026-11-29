@@ -8,13 +8,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.onepay.common.exception.BusinessException;
+import com.onepay.common.page.PageResult;
 import com.onepay.user.app.model.CustomerUserCreateCmd;
 import com.onepay.user.app.model.CustomerUserPageQuery;
 import com.onepay.user.app.model.CustomerUserUpdateCmd;
 import com.onepay.user.domain.enums.CustomerUserStatus;
 import com.onepay.user.domain.enums.UserErrorCode;
 import com.onepay.user.domain.model.CustomerUserDo;
-import com.onepay.user.domain.model.PageResult;
 import com.onepay.user.domain.service.CustomerUserService;
 import java.util.List;
 import org.junit.jupiter.api.Test;

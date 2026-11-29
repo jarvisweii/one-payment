@@ -1,7 +1,7 @@
 package com.onepay.order.domain.repository;
 
+import com.onepay.common.page.PageResult;
 import com.onepay.order.domain.model.OrderDo;
-import com.onepay.order.domain.model.PageResult;
 import java.util.List;
 import java.util.Optional;
 

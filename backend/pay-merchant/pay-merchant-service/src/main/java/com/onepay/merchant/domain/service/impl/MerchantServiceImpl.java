@@ -2,10 +2,10 @@ package com.onepay.merchant.domain.service.impl;
 
 import com.onepay.common.exception.BusinessException;
 import com.onepay.common.exception.CommonErrorCode;
+import com.onepay.common.page.PageResult;
 import com.onepay.merchant.domain.enums.MerchantErrorCode;
 import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
-import com.onepay.merchant.domain.model.PageResult;
 import com.onepay.merchant.domain.repository.MerchantPageQuery;
 import com.onepay.merchant.domain.repository.MerchantRepository;
 import com.onepay.merchant.domain.service.MerchantService;

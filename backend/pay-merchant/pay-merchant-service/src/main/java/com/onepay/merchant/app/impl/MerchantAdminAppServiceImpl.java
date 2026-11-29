@@ -1,5 +1,6 @@
 package com.onepay.merchant.app.impl;
 
+import com.onepay.common.page.PageResult;
 import com.onepay.merchant.app.MerchantAdminAppService;
 import com.onepay.merchant.app.model.MerchantAuditCmd;
 import com.onepay.merchant.app.model.MerchantCreateCmd;
@@ -7,7 +8,6 @@ import com.onepay.merchant.app.model.MerchantPageQuery;
 import com.onepay.merchant.app.model.MerchantUpdateCmd;
 import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
-import com.onepay.merchant.domain.model.PageResult;
 import com.onepay.merchant.domain.service.MerchantService;
 import java.time.LocalDateTime;
 import java.util.List;

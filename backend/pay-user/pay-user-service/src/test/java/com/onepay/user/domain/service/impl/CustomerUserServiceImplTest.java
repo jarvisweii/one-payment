@@ -8,10 +8,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.onepay.common.exception.BusinessException;
+import com.onepay.common.page.PageResult;
 import com.onepay.user.domain.enums.CustomerUserStatus;
 import com.onepay.user.domain.enums.UserErrorCode;
 import com.onepay.user.domain.model.CustomerUserDo;
-import com.onepay.user.domain.model.PageResult;
 import com.onepay.user.domain.repository.CustomerUserPageQuery;
 import com.onepay.user.domain.repository.CustomerUserRepository;
 import java.util.List;

@@ -1,11 +1,11 @@
 package com.onepay.user.app.impl;
 
+import com.onepay.common.page.PageResult;
 import com.onepay.user.app.CustomerUserAppService;
 import com.onepay.user.app.model.CustomerUserCreateCmd;
 import com.onepay.user.app.model.CustomerUserPageQuery;
 import com.onepay.user.app.model.CustomerUserUpdateCmd;
 import com.onepay.user.domain.model.CustomerUserDo;
-import com.onepay.user.domain.model.PageResult;
 import com.onepay.user.domain.service.CustomerUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

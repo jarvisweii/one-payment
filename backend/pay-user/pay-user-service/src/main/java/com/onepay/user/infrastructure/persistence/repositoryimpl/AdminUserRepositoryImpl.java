@@ -2,8 +2,8 @@ package com.onepay.user.infrastructure.persistence.repositoryimpl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.onepay.common.page.PageResult;
 import com.onepay.user.domain.model.AdminUserDo;
-import com.onepay.user.domain.model.PageResult;
 import com.onepay.user.domain.repository.AdminUserPageQuery;
 import com.onepay.user.domain.repository.AdminUserRepository;
 import com.onepay.user.infrastructure.converter.AdminUserPoConverter;

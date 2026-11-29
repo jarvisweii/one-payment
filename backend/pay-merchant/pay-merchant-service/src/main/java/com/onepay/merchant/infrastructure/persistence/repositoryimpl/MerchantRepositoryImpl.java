@@ -2,9 +2,9 @@ package com.onepay.merchant.infrastructure.persistence.repositoryimpl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.onepay.common.page.PageResult;
 import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
-import com.onepay.merchant.domain.model.PageResult;
 import com.onepay.merchant.domain.repository.MerchantPageQuery;
 import com.onepay.merchant.domain.repository.MerchantRepository;
 import com.onepay.merchant.infrastructure.converter.MerchantPoConverter;

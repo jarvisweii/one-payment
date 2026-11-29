@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.onepay.common.exception.BusinessException;
+import com.onepay.common.page.PageResult;
 import com.onepay.user.app.model.AdminUserCreateCmd;
 import com.onepay.user.app.model.AdminUserPageQuery;
 import com.onepay.user.app.model.AdminUserResetPasswordCmd;
@@ -16,7 +17,6 @@ import com.onepay.user.domain.enums.AdminRole;
 import com.onepay.user.domain.enums.AdminUserStatus;
 import com.onepay.user.domain.enums.UserErrorCode;
 import com.onepay.user.domain.model.AdminUserDo;
-import com.onepay.user.domain.model.PageResult;
 import com.onepay.user.domain.service.AdminUserService;
 import java.util.List;
 import org.junit.jupiter.api.Test;

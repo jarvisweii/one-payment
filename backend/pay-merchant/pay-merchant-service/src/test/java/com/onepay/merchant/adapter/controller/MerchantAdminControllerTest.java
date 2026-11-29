@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.onepay.common.exception.GlobalExceptionHandler;
+import com.onepay.common.page.PageResult;
 import com.onepay.merchant.adapter.converter.MerchantDtoConverterImpl;
 import com.onepay.merchant.adapter.converter.MerchantVoConverterImpl;
 import com.onepay.merchant.app.MerchantAdminAppService;
@@ -24,7 +25,6 @@ import com.onepay.merchant.app.model.MerchantUpdateCmd;
 import com.onepay.merchant.domain.enums.MerchantStatus;
 import com.onepay.merchant.domain.model.MerchantDo;
 import com.onepay.merchant.domain.model.MerchantKeyPairDo;
-import com.onepay.merchant.domain.model.PageResult;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;

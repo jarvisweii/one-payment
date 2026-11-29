@@ -1,8 +1,8 @@
 package com.onepay.order.app;
 
+import com.onepay.common.page.PageResult;
 import com.onepay.order.app.model.OrderPageQuery;
 import com.onepay.order.domain.model.OrderDo;
-import com.onepay.order.domain.model.PageResult;
 
 /**
  * 订单管理端应用服务（app 层编排）：分页查询订单。

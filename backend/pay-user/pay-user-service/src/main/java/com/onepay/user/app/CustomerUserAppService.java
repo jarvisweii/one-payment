@@ -1,10 +1,10 @@
 package com.onepay.user.app;
 
+import com.onepay.common.page.PageResult;
 import com.onepay.user.app.model.CustomerUserCreateCmd;
 import com.onepay.user.app.model.CustomerUserPageQuery;
 import com.onepay.user.app.model.CustomerUserUpdateCmd;
 import com.onepay.user.domain.model.CustomerUserDo;
-import com.onepay.user.domain.model.PageResult;
 
 /**
  * 普通用户应用服务（app 层编排）：商户终端客户全生命周期（新增 / 编辑 / 启停 / 查询）。
