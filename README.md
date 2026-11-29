@@ -6,10 +6,12 @@
 
 ## 目录结构
 
-- `pay-parent/` — Maven 父工程（后端）
-- `pay-common/` — 公共模块（后端）
-- `pay-order-service/` — 订单服务（后端）
-- `sql/` — 数据库脚本
+- `backend/` — 后端（Java 21 + Spring Boot）
+  - `backend/pay-parent/` — Maven 父工程
+  - `backend/pay-common/` — 公共模块
+  - `backend/pay-order-service/` — 订单服务
+  - `backend/sql/` — 数据库脚本
+  - `backend/scripts/` — 构建脚本
 - `docs/` — 文档
 - `frontend/` — 管理端前端
 
@@ -34,4 +36,4 @@ npm run dev
 
 ## 后端
 
-构建见 `AGENTS.md` 与 `scripts/build-all.sh`。
+构建见 `AGENTS.md` 与 `backend/scripts/build-all.sh`。

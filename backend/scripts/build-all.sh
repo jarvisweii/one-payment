@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -e
 
+# 切到 backend/ 目录，保证从任意工作目录执行（如 bash backend/scripts/build-all.sh）均可
+cd "$(dirname "$0")/.."
+
 MVN=~/tools/apache-maven-3.10/libexec/bin/mvn
 if [ ! -x "$MVN" ]; then
   echo "错误：未找到 Maven：$MVN" >&2

@@ -1,6 +1,6 @@
 # 支付订单服务：MVC + 充血模型约定（后续服务样板）
 
-> 数据表规范见 ../sql/CONVENTIONS.md；错误码段分配见 ../docs/error-codes.md；结构定案见 ../docs/STRUCTURE.md
+> 数据表规范见 ../sql/CONVENTIONS.md；错误码段分配见 ../../docs/error-codes.md；结构定案见 ../../docs/STRUCTURE.md
 
 ## 分层
 - `controller/`：HTTP 入口，只做参数绑定与响应组装。

@@ -27,16 +27,16 @@ jobs:
           restore-keys: ${{ runner.os }}-maven-
 
       - name: Install pay-parent (non-recursive, installs parent POM)
-        run: cd "$GITHUB_WORKSPACE/pay-parent" && mvn -B install -N
+        run: cd "$GITHUB_WORKSPACE/backend/pay-parent" && mvn -B install -N
 
       - name: Spotless check pay-common
-        run: cd "$GITHUB_WORKSPACE/pay-common" && mvn -B spotless:check
+        run: cd "$GITHUB_WORKSPACE/backend/pay-common" && mvn -B spotless:check
 
       - name: Install pay-common
-        run: cd "$GITHUB_WORKSPACE/pay-common" && mvn -B install
+        run: cd "$GITHUB_WORKSPACE/backend/pay-common" && mvn -B install
 
       - name: Spotless check pay-order-service
-        run: cd "$GITHUB_WORKSPACE/pay-order-service" && mvn -B spotless:check
+        run: cd "$GITHUB_WORKSPACE/backend/pay-order-service" && mvn -B spotless:check
 
       - name: Build & verify pay-order-service
-        run: cd "$GITHUB_WORKSPACE/pay-order-service" && mvn -B verify
+        run: cd "$GITHUB_WORKSPACE/backend/pay-order-service" && mvn -B verify
