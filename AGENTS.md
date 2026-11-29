@@ -8,7 +8,9 @@
 
 - `backend/pay-parent` — 版本母版（父 POM，纯 dependencyManagement，无 `<modules>`）
 - `backend/pay-common` — 公共件（ApiResponse / 异常体系 / 错误码接口 / 分页 / 工具）
-- `backend/pay-order-service` — 订单服务（当前唯一业务服务）
+- `backend/pay-order-service` — 订单服务
+- `backend/pay-merchant-service` — 商户服务
+- `backend/pay-user-service` — 用户服务
 
 ## Key Directories
 
@@ -19,7 +21,7 @@
 
 ## Development Commands
 
-Maven：`~/tools/apache-maven-3.10/libexec/bin/mvn`，JDK 21。构建顺序 common → order-service：
+Maven：`~/tools/apache-maven-3.10/libexec/bin/mvn`，JDK 21。构建顺序 parent → common → 各业务服务：
 
 ```bash
 bash backend/scripts/build-all.sh                  # 全仓构建

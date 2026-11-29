@@ -10,6 +10,8 @@
   - `backend/pay-parent/` — Maven 父工程
   - `backend/pay-common/` — 公共模块
   - `backend/pay-order-service/` — 订单服务
+  - `backend/pay-merchant-service/` — 商户服务
+  - `backend/pay-user-service/` — 用户服务
   - `backend/sql/` — 数据库脚本
   - `backend/scripts/` — 构建脚本
 - `docs/` — 文档
