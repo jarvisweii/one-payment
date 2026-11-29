@@ -36,14 +36,10 @@ public class MerchantDo {
     }
 
     /**
-     * 创建待审核商户：承载全部创建校验与默认值。
-     * <p>merchant_no（平台生成的数字编号）由平台生成后传入（app 编排层生成）。</p>
+     * 创建待审核商户（草稿）：承载全部创建校验与默认值；merchantNo 由领域服务登记时生成回填。
      */
-    public static MerchantDo create(Integer merchantNo, String name, String contact,
+    public static MerchantDo create(String name, String contact,
                                     String phone, String email, Integer feeRate, String remark) {
-        if (merchantNo == null) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "merchantNo不能为空");
-        }
         if (name == null || name.isBlank()) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "商户名称不能为空");
         }
@@ -61,7 +57,6 @@ public class MerchantDo {
         }
 
         MerchantDo merchant = new MerchantDo();
-        merchant.merchantNo = merchantNo;
         merchant.name = name;
         merchant.contact = contact;
         merchant.phone = phone;
@@ -169,6 +164,16 @@ public class MerchantDo {
      */
     public void assignId(Long id) {
         this.id = id;
+    }
+
+    /**
+     * 回填平台商户编号（领域服务登记时调用）：全局唯一，非空校验。
+     */
+    public void assignMerchantNo(Integer merchantNo) {
+        if (merchantNo == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "merchantNo不能为空");
+        }
+        this.merchantNo = merchantNo;
     }
 
     // ==================== getter（无 setter） ====================

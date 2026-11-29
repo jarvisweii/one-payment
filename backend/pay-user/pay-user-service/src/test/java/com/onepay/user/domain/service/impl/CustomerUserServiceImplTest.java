@@ -2,10 +2,8 @@ package com.onepay.user.domain.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -25,7 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * 普通用户领域服务测试：mock 仓储，覆盖 userNo 生成撞库重试、定位（7101）与状态迁移。
+ * 普通用户领域服务测试：mock 仓储，覆盖 userNo 生成撞库重试、定位（7101）与 Do 入参落库。
  */
 @ExtendWith(MockitoExtension.class)
 class CustomerUserServiceImplTest {
@@ -41,58 +39,53 @@ class CustomerUserServiceImplTest {
                 CustomerUserStatus.fromCode(status), 100, "", null, null);
     }
 
-    // ==================== create ====================
-
     @Test
-    void createShouldRetryWhenUserNoCollides() {
+    void registerShouldGenerateUserNoWithCollisionRetryAndSave() {
         // 第一次撞库、第二次成功：领域服务必须重试生成
         when(customerUserRepository.findByUserNo(anyInt()))
                 .thenReturn(Optional.of(user(1, 1)))
                 .thenReturn(Optional.empty());
+        CustomerUserDo draft = CustomerUserDo.create("nick01", "张三", "13800000000",
+                "a@b.com", 100, "");
 
-        CustomerUserDo created = service.create("nick01", "张三", "13800000000", "a@b.com", 100, "");
+        CustomerUserDo result = service.register(draft);
 
-        assertThat(created.getUserNo()).isPositive();
-        assertThat(created.getStatus()).isEqualTo(CustomerUserStatus.NORMAL);
-        verify(customerUserRepository).save(any(CustomerUserDo.class));
+        assertThat(result.getUserNo()).isPositive();
+        assertThat(result.getUserNo()).isLessThan(1_000_000_000);
+        assertThat(result.getStatus()).isEqualTo(CustomerUserStatus.NORMAL);
+        verify(customerUserRepository).save(draft);
     }
 
-    // ==================== update / toggle ====================
+    @Test
+    void updateShouldPersistGivenDomainObject() {
+        CustomerUserDo user = user(123456789, 1);
+        user.edit("王五", "13900000000", "w@b.com", "新备注");
+
+        service.update(user);
+
+        verify(customerUserRepository).update(user);
+    }
 
     @Test
-    void updateShouldFail7101WhenMissing() {
+    void toggleStatusShouldPersistGivenDomainObject() {
+        CustomerUserDo user = user(123456789, 1);
+        user.toggleStatus();
+
+        service.toggleStatus(user);
+
+        assertThat(user.getStatus()).isEqualTo(CustomerUserStatus.FROZEN);
+        verify(customerUserRepository).update(user);
+    }
+
+    @Test
+    void requireByUserNoShouldFail7101WhenMissing() {
         when(customerUserRepository.findByUserNo(999999998)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.update(999999998, "王五", "13900000000", "w@b.com", "新备注"))
+        assertThatThrownBy(() -> service.requireByUserNo(999999998))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(UserErrorCode.CUSTOMER_USER_NOT_FOUND);
-        verify(customerUserRepository, never()).update(any());
     }
-
-    @Test
-    void updateShouldEditAndPersist() {
-        when(customerUserRepository.findByUserNo(123456789))
-                .thenReturn(Optional.of(user(123456789, 1)));
-
-        CustomerUserDo resp = service.update(123456789, "王五", "13900000000", "w@b.com", "新备注");
-
-        assertThat(resp.getName()).isEqualTo("王五");
-        assertThat(resp.getRemark()).isEqualTo("新备注");
-        verify(customerUserRepository).update(any(CustomerUserDo.class));
-    }
-
-    @Test
-    void toggleStatusShouldFlipToFrozen() {
-        when(customerUserRepository.findByUserNo(123456789))
-                .thenReturn(Optional.of(user(123456789, 1)));
-
-        assertThat(service.toggleStatus(123456789).getStatus())
-                .isEqualTo(CustomerUserStatus.FROZEN);
-        verify(customerUserRepository).update(any(CustomerUserDo.class));
-    }
-
-    // ==================== page ====================
 
     @Test
     void pageShouldDelegateToRepository() {

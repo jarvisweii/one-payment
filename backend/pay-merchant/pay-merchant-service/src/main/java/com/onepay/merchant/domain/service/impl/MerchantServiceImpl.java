@@ -13,7 +13,6 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
-import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -21,8 +20,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
- * 商户领域服务：承载商户业务实现（单号生成、仓储编排、密钥对生成），
- * app 层经本服务操作商户聚合，不直接依赖仓储。
+ * 商户领域服务实现：注入领域仓储接口，编排领域行为与落库。
  * <p>本类是 domain 层唯一的 Spring 豁免点（@Service 注册、注入领域仓储接口）；
  * 其余 domain 代码保持纯 Java。</p>
  */
@@ -32,75 +30,48 @@ public class MerchantServiceImpl implements MerchantService {
 
     private final MerchantRepository merchantRepository;
 
-    /**
-     * 新增商户：生成商户号（撞库重试）→ 领域工厂校验 → 落库。
-     */
-    public MerchantDo create(String name, String contact, String phone, String email,
-                             Integer feeRate, String remark) {
-        MerchantDo merchant = MerchantDo.create(generateMerchantNo(),
-                name, contact, phone, email, feeRate, remark);
+    @Override
+    public MerchantDo register(MerchantDo merchant) {
+        merchant.assignMerchantNo(generateMerchantNo());
         merchantRepository.save(merchant);
         return merchant;
     }
 
-    /**
-     * 编辑商户：定位 → 领域行为校验 → 同步落库。
-     */
-    public MerchantDo update(Integer merchantNo, String name, String contact, String phone,
-                             String email, Integer feeRate, String remark) {
-        MerchantDo merchant = requireByMerchantNo(merchantNo);
-        merchant.edit(name, contact, phone, email, feeRate, remark);
+    @Override
+    public MerchantDo update(MerchantDo merchant) {
         merchantRepository.update(merchant);
         return merchant;
     }
 
-    /**
-     * 审核：定位 → 领域行为状态迁移 → 落库；
-     * 通过时在同一事务内生成商户对 + 平台对两对密钥。
-     */
-    public MerchantDo audit(Integer merchantNo, boolean approved, String auditBy) {
-        MerchantDo merchant = requireByMerchantNo(merchantNo);
-        LocalDateTime now = LocalDateTime.now();
-        if (approved) {
-            merchant.approve(auditBy, now);
-            merchantRepository.update(merchant);
+    @Override
+    public MerchantDo audit(MerchantDo merchant) {
+        merchantRepository.update(merchant);
+        if (merchant.getStatus() == com.onepay.merchant.domain.enums.MerchantStatus.ENABLED) {
+            // 商户对 + 平台对同事务落库：审核通过与密钥生成原子
             saveKeyPair(merchant.getMerchantNo(), MerchantKeyPairDo.TYPE_MERCHANT);
             saveKeyPair(merchant.getMerchantNo(), MerchantKeyPairDo.TYPE_PLATFORM);
-        } else {
-            merchant.reject(auditBy, now);
-            merchantRepository.update(merchant);
         }
         return merchant;
     }
 
-    /**
-     * 启用 / 禁用切换。
-     */
-    public MerchantDo toggleStatus(Integer merchantNo) {
-        MerchantDo merchant = requireByMerchantNo(merchantNo);
-        merchant.toggleStatus();
+    @Override
+    public MerchantDo toggleStatus(MerchantDo merchant) {
         merchantRepository.update(merchant);
         return merchant;
     }
 
-    /**
-     * 按商户编号加载商户（不存在抛 2001）。
-     */
+    @Override
     public MerchantDo requireByMerchantNo(Integer merchantNo) {
         return merchantRepository.findByMerchantNo(merchantNo)
                 .orElseThrow(() -> new BusinessException(MerchantErrorCode.MERCHANT_NOT_FOUND));
     }
 
-    /**
-     * 商户密钥对摘要（最多两行：商户对 + 平台对）。
-     */
+    @Override
     public List<MerchantKeyPairDo> keyPairs(Integer merchantNo) {
         return merchantRepository.findKeyPairsByMerchantNo(merchantNo);
     }
 
-    /**
-     * 密钥文件内容：类型 / 部分合法性校验后返回公钥或私钥文本。
-     */
+    @Override
     public String keyContent(Integer merchantNo, int type, String part) {
         if (type != MerchantKeyPairDo.TYPE_MERCHANT && type != MerchantKeyPairDo.TYPE_PLATFORM) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "密钥类型非法: " + type);
@@ -116,9 +87,7 @@ public class MerchantServiceImpl implements MerchantService {
         return isPublic ? keyPair.getPublicKey() : keyPair.getPrivateKey();
     }
 
-    /**
-     * 分页查询商户（过滤 / 排序细节由仓储承载）。
-     */
+    @Override
     public PageResult<MerchantDo> page(int page, int size, MerchantPageQuery query) {
         return merchantRepository.page(page, size, query);
     }

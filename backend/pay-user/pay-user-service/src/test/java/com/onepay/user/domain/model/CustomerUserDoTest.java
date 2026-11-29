@@ -14,7 +14,9 @@ import org.junit.jupiter.api.Test;
 class CustomerUserDoTest {
 
     private CustomerUserDo create() {
-        return CustomerUserDo.create(123456789, "nick01", "张三", "13800000000", "a@b.com", 100, "备注");
+        CustomerUserDo user = CustomerUserDo.create("nick01", "张三", "13800000000", "a@b.com", 100, "备注");
+        user.assignUserNo(123456789);
+        return user;
     }
 
     // ==================== create ====================
@@ -35,7 +37,7 @@ class CustomerUserDoTest {
 
     @Test
     void createShouldDefaultEmptyOptionalFields() {
-        CustomerUserDo user = CustomerUserDo.create(1, "nick02", "李四", null, null, 200, null);
+        CustomerUserDo user = CustomerUserDo.create("nick02", "李四", null, null, 200, null);
 
         assertThat(user.getPhone()).isEmpty();
         assertThat(user.getEmail()).isEmpty();
@@ -44,7 +46,7 @@ class CustomerUserDoTest {
 
     @Test
     void createShouldFailWhenUserNoNull() {
-        assertThatThrownBy(() -> CustomerUserDo.create(null, "nick03", "李四", null, null, 100, null))
+        assertThatThrownBy(() -> CustomerUserDo.create(" ", "李四", null, null, 100, null))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(CommonErrorCode.PARAM_ERROR);
@@ -52,7 +54,7 @@ class CustomerUserDoTest {
 
     @Test
     void createShouldFailWhenUsernameBlank() {
-        assertThatThrownBy(() -> CustomerUserDo.create(2, "", "李四", null, null, 100, null))
+        assertThatThrownBy(() -> CustomerUserDo.create("", "李四", null, null, 100, null))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(CommonErrorCode.PARAM_ERROR);
@@ -60,7 +62,7 @@ class CustomerUserDoTest {
 
     @Test
     void createShouldFailWhenNameBlank() {
-        assertThatThrownBy(() -> CustomerUserDo.create(3, "nick04", " ", null, null, 100, null))
+        assertThatThrownBy(() -> CustomerUserDo.create("nick04", " ", null, null, 100, null))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(CommonErrorCode.PARAM_ERROR);
@@ -68,7 +70,7 @@ class CustomerUserDoTest {
 
     @Test
     void createShouldFailWhenMerchantNoNull() {
-        assertThatThrownBy(() -> CustomerUserDo.create(4, "nick05", "李四", null, null, null, null))
+        assertThatThrownBy(() -> CustomerUserDo.create("nick05", "李四", null, null, null, null))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(CommonErrorCode.PARAM_ERROR);
@@ -109,5 +111,23 @@ class CustomerUserDoTest {
         assertThat(user.getStatus()).isEqualTo(CustomerUserStatus.FROZEN);
         user.toggleStatus();
         assertThat(user.getStatus()).isEqualTo(CustomerUserStatus.NORMAL);
+    }
+
+    @Test
+    void draftShouldLeaveUserNoNullUntilAssigned() {
+        CustomerUserDo draft = CustomerUserDo.create("nick06", "王五", null, null, 100, null);
+        assertThat(draft.getUserNo()).isNull();
+
+        draft.assignUserNo(987654321);
+        assertThat(draft.getUserNo()).isEqualTo(987654321);
+    }
+
+    @Test
+    void assignUserNoShouldRejectNull() {
+        CustomerUserDo draft = CustomerUserDo.create("nick07", "王五", null, null, 100, null);
+        assertThatThrownBy(() -> draft.assignUserNo(null))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(CommonErrorCode.PARAM_ERROR);
     }
 }

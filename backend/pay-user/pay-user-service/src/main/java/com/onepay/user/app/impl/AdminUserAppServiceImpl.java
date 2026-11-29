@@ -15,9 +15,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 管理端用户应用服务实现（app 层编排）：事务边界、密码哈希（BCrypt，原始密码不外传），
- * 业务实现委托领域服务 {@link AdminUserService}；出参为领域对象 Do，
- * 前端视图由 adapter 层转换组装。
+ * 管理端用户应用服务实现（app 层编排）：事务边界、Cmd → 领域对象组装、密码哈希、
+ * 领域行为调度（edit / toggleStatus / changePassword）与落库委托；
+ * 领域服务入参一律为 AdminUserDo。出参为领域对象 Do，前端视图由 adapter 层转换组装。
  */
 @Service
 @RequiredArgsConstructor
@@ -36,27 +36,35 @@ public class AdminUserAppServiceImpl implements AdminUserAppService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public AdminUserDo create(AdminUserCreateCmd cmd) {
-        return adminUserService.create(cmd.username(), cmd.name(),
+        // Cmd → Do：领域工厂承载创建校验与默认值；密码哈希在编排层完成
+        AdminUserDo adminUser = AdminUserDo.create(cmd.username(), cmd.name(),
                 AdminRole.fromCode(cmd.role()), cmd.email(), cmd.phone(),
                 hashPassword(cmd.password()));
+        return adminUserService.register(adminUser);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public AdminUserDo update(AdminUserUpdateCmd cmd) {
-        return adminUserService.update(cmd.username(), cmd.name(), cmd.email(), cmd.phone());
+        AdminUserDo adminUser = adminUserService.requireByUsername(cmd.username());
+        adminUser.edit(cmd.name(), cmd.email(), cmd.phone());
+        return adminUserService.update(adminUser);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public AdminUserDo toggleStatus(String username) {
-        return adminUserService.toggleStatus(username);
+        AdminUserDo adminUser = adminUserService.requireByUsername(username);
+        adminUser.toggleStatus();
+        return adminUserService.toggleStatus(adminUser);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void resetPassword(AdminUserResetPasswordCmd cmd) {
-        adminUserService.resetPassword(cmd.username(), hashPassword(cmd.newPassword()));
+        AdminUserDo adminUser = adminUserService.requireByUsername(cmd.username());
+        adminUser.changePassword(hashPassword(cmd.newPassword()));
+        adminUserService.resetPassword(adminUser);
     }
 
     /**

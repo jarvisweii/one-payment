@@ -7,33 +7,32 @@ import com.onepay.merchant.domain.repository.PageResult;
 import java.util.List;
 
 /**
- * 商户领域服务契约：承载商户业务实现（单号生成、仓储编排、密钥对生成），
+ * 商户领域服务契约：承载商户业务实现（编号生成、密钥对生成、仓储编排），
  * app 层经本服务操作商户聚合，不直接依赖仓储。
+ * <p>写操作入参一律为领域对象 {@link MerchantDo}（由 app 层组装或加载后传入）；
+ * 读 / 定位方法以业务主键 merchantNo 查询。</p>
  */
 public interface MerchantService {
 
     /**
-     * 新增商户：生成商户号（撞库重试）→ 领域工厂校验 → 落库。
+     * 登记新商户：生成商户编号（撞库重试）回填到入参对象后落库。
      */
-    MerchantDo create(String name, String contact, String phone, String email,
-                      Integer feeRate, String remark);
+    MerchantDo register(MerchantDo merchant);
 
     /**
-     * 编辑商户：定位 → 领域行为校验 → 同步落库。
+     * 保存商户当前状态（调用方已完成领域行为迁移）。
      */
-    MerchantDo update(Integer merchantNo, String name, String contact, String phone,
-                      String email, Integer feeRate, String remark);
+    MerchantDo update(MerchantDo merchant);
 
     /**
-     * 审核：定位 → 领域行为状态迁移 → 落库；
-     * 通过时在同一事务内生成商户对 + 平台对两对密钥。
+     * 审核落库：保存入参当前状态；状态为启用时生成商户对 + 平台对各一对密钥。
      */
-    MerchantDo audit(Integer merchantNo, boolean approved, String auditBy);
+    MerchantDo audit(MerchantDo merchant);
 
     /**
-     * 启用 / 禁用切换。
+     * 保存启停切换结果（调用方已完成领域行为迁移）。
      */
-    MerchantDo toggleStatus(Integer merchantNo);
+    MerchantDo toggleStatus(MerchantDo merchant);
 
     /**
      * 按商户编号加载商户（不存在抛 2001）。

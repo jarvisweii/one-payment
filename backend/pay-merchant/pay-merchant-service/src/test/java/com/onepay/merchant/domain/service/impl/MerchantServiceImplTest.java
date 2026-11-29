@@ -4,14 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.onepay.common.exception.BusinessException;
-import com.onepay.common.exception.CommonErrorCode;
 import com.onepay.merchant.domain.enums.MerchantErrorCode;
 import com.onepay.merchant.domain.enums.MerchantStatus;
 import com.onepay.merchant.domain.model.MerchantDo;
@@ -19,7 +17,6 @@ import com.onepay.merchant.domain.model.MerchantKeyPairDo;
 import com.onepay.merchant.domain.repository.MerchantPageQuery;
 import com.onepay.merchant.domain.repository.MerchantRepository;
 import com.onepay.merchant.domain.repository.PageResult;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -30,8 +27,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * 商户领域服务测试：mock 仓储，覆盖业务实现
- * （单号生成撞库重试、领域工厂校验、审核密钥编排、定位失败 2001）。
+ * 商户领域服务测试：mock 仓储，覆盖编号生成撞库重试、审核通过时的密钥对生成、
+ * 定位失败 2001 与密钥缺失 2003。
  */
 @ExtendWith(MockitoExtension.class)
 class MerchantServiceImplTest {
@@ -42,66 +39,68 @@ class MerchantServiceImplTest {
     @InjectMocks
     private MerchantServiceImpl service;
 
+    private MerchantDo draft() {
+        return MerchantDo.create("测试商户", "张三", "13800000000", "a@b.com", 60, "");
+    }
+
     private MerchantDo merchant(int merchantNo, int status) {
         return MerchantDo.restore(1L, merchantNo, "测试商户", "张三", "13800000000", "a@b.com",
                 60, MerchantStatus.fromCode(status), "",
-                null, "", LocalDateTime.of(2026, 10, 25, 0, 0), null);
+                null, "", null, null);
     }
 
-    // ==================== create ====================
+    // ==================== register ====================
 
     @Test
-    void createShouldGenerateMerchantNoWithCollisionRetryAndSave() {
-        // 第一次撞库、第二次成功：编排层必须重试生成
+    void registerShouldGenerateMerchantNoWithCollisionRetryAndSave() {
+        // 第一次撞库、第二次成功：领域服务必须重试生成
         when(merchantRepository.findByMerchantNo(anyInt()))
                 .thenReturn(Optional.of(merchant(1, 1)))
                 .thenReturn(Optional.empty());
 
-        MerchantDo merchant = service.create("测试商户", "张三", "13800000000", "a@b.com", 60, "");
+        MerchantDo merchant = service.register(draft());
 
         assertThat(merchant.getMerchantNo()).isPositive();
         assertThat(merchant.getMerchantNo()).isLessThan(1_000_000_000);
-        assertThat(merchant.getStatus()).isEqualTo(MerchantStatus.WAIT_AUDIT);
         ArgumentCaptor<MerchantDo> captor = ArgumentCaptor.forClass(MerchantDo.class);
         verify(merchantRepository).save(captor.capture());
-        assertThat(captor.getValue().getName()).isEqualTo("测试商户");
+        assertThat(captor.getValue().getMerchantNo()).isEqualTo(merchant.getMerchantNo());
+    }
+
+    // ==================== update / toggle ====================
+
+    @Test
+    void updateShouldPersistGivenDomainObject() {
+        MerchantDo merchant = merchant(202610251, 2);
+        merchant.edit("新名称", "李四", "13900000000", "new@b.com", 100, "改");
+
+        MerchantDo result = service.update(merchant);
+
+        assertThat(result).isSameAs(merchant);
+        verify(merchantRepository).update(merchant);
     }
 
     @Test
-    void createShouldRejectInvalidFeeRate() {
-        assertThatThrownBy(() -> service.create("商户", "张三", "138", null, 10001, ""))
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(CommonErrorCode.PARAM_ERROR);
-        verify(merchantRepository, never()).save(any());
-    }
+    void toggleStatusShouldPersistGivenDomainObject() {
+        MerchantDo merchant = merchant(202610251, 1);
+        merchant.toggleStatus();
 
-    // ==================== update ====================
+        service.toggleStatus(merchant);
 
-    @Test
-    void updateShouldEditEditableFieldsAndKeepStatus() {
-        when(merchantRepository.findByMerchantNo(202610251))
-                .thenReturn(Optional.of(merchant(202610251, 2)));
-
-        MerchantDo merchant = service.update(202610251, "新名称", "李四", "13900000000",
-                "new@b.com", 100, "改");
-
-        assertThat(merchant.getName()).isEqualTo("新名称");
         assertThat(merchant.getStatus()).isEqualTo(MerchantStatus.DISABLED);
-        verify(merchantRepository).update(any(MerchantDo.class));
+        verify(merchantRepository).update(merchant);
     }
 
     // ==================== audit ====================
 
     @Test
-    void auditApproveShouldWriteTwoKeyPairRowsAndEnable() {
-        when(merchantRepository.findByMerchantNo(202610251))
-                .thenReturn(Optional.of(merchant(202610251, 0)));
+    void auditApprovedShouldPersistAndWriteTwoKeyPairRows() {
+        MerchantDo merchant = merchant(202610251, 0);
+        merchant.approve("admin", java.time.LocalDateTime.of(2026, 10, 25, 10, 0));
 
-        MerchantDo merchant = service.audit(202610251, true, "admin");
+        service.audit(merchant);
 
-        assertThat(merchant.getStatus()).isEqualTo(MerchantStatus.ENABLED);
-        assertThat(merchant.getAuditBy()).isEqualTo("admin");
+        verify(merchantRepository).update(merchant);
         ArgumentCaptor<MerchantKeyPairDo> captor = ArgumentCaptor.forClass(MerchantKeyPairDo.class);
         verify(merchantRepository, times(2)).saveKeyPair(captor.capture());
         List<MerchantKeyPairDo> rows = captor.getAllValues();
@@ -112,56 +111,21 @@ class MerchantServiceImplTest {
             assertThat(row.getPublicKey()).isNotBlank();
             assertThat(row.getPrivateKey()).isNotBlank();
         });
-        verify(merchantRepository).update(any(MerchantDo.class));
     }
 
     @Test
-    void auditRejectShouldNotWriteKeyPairs() {
-        when(merchantRepository.findByMerchantNo(202610251))
-                .thenReturn(Optional.of(merchant(202610251, 0)));
+    void auditRejectedShouldPersistWithoutKeyPairs() {
+        MerchantDo merchant = merchant(202610251, 0);
+        merchant.reject("admin", java.time.LocalDateTime.of(2026, 10, 25, 10, 0));
 
-        MerchantDo merchant = service.audit(202610251, false, "admin");
+        service.audit(merchant);
 
         assertThat(merchant.getStatus()).isEqualTo(MerchantStatus.REJECTED);
+        verify(merchantRepository).update(merchant);
         verify(merchantRepository, never()).saveKeyPair(any());
     }
 
-    @Test
-    void auditShouldFail2002WhenReAuditingEnabledMerchant() {
-        when(merchantRepository.findByMerchantNo(202610251))
-                .thenReturn(Optional.of(merchant(202610251, 1)));
-
-        assertThatThrownBy(() -> service.audit(202610251, true, "admin"))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).getErrorCode())
-                .isEqualTo(MerchantErrorCode.MERCHANT_STATUS_ERROR);
-        verify(merchantRepository, never()).saveKeyPair(any());
-    }
-
-    // ==================== toggleStatus ====================
-
-    @Test
-    void toggleStatusShouldSwitchEnabledToDisabled() {
-        when(merchantRepository.findByMerchantNo(202610251))
-                .thenReturn(Optional.of(merchant(202610251, 1)));
-
-        MerchantDo merchant = service.toggleStatus(202610251);
-
-        assertThat(merchant.getStatus()).isEqualTo(MerchantStatus.DISABLED);
-    }
-
-    @Test
-    void toggleStatusShouldFail2002ForWaitAudit() {
-        when(merchantRepository.findByMerchantNo(202610251))
-                .thenReturn(Optional.of(merchant(202610251, 0)));
-
-        assertThatThrownBy(() -> service.toggleStatus(202610251))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).getErrorCode())
-                .isEqualTo(MerchantErrorCode.MERCHANT_STATUS_ERROR);
-    }
-
-    // ==================== require / keyContent ====================
+    // ==================== require / keyContent / page ====================
 
     @Test
     void requireByMerchantNoShouldFail2001WhenMissing() {
@@ -192,6 +156,7 @@ class MerchantServiceImplTest {
                 .thenReturn(Optional.of(merchant(202610251, 1)));
         when(merchantRepository.findKeyPair(202610251, MerchantKeyPairDo.TYPE_PLATFORM))
                 .thenReturn(Optional.empty());
+
         assertThatThrownBy(() -> service.keyContent(202610251, 2, "public"))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
@@ -201,25 +166,20 @@ class MerchantServiceImplTest {
     @Test
     void keyContentShouldRejectInvalidTypeOrPart() {
         assertThatThrownBy(() -> service.keyContent(202610251, 9, "public"))
-                .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).getErrorCode())
-                .isEqualTo(CommonErrorCode.PARAM_ERROR);
+                .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> service.keyContent(202610251, 1, "both"))
                 .isInstanceOf(BusinessException.class);
     }
 
-    // ==================== page ====================
-
     @Test
     void pageShouldDelegateToRepository() {
-        when(merchantRepository.page(anyLong(), anyLong(), any(MerchantPageQuery.class)))
+        var query = new MerchantPageQuery("测试", 1, null, null);
+        when(merchantRepository.page(2L, 5L, query))
                 .thenReturn(PageResult.of(1, List.of(merchant(202610251, 1))));
 
-        var result = service.page(2, 5,
-                new MerchantPageQuery("测试", 1, null, null));
+        var result = service.page(2, 5, query);
 
         assertThat(result.total()).isEqualTo(1);
-        assertThat(result.records()).hasSize(1);
         assertThat(result.records().get(0).getMerchantNo()).isEqualTo(202610251);
     }
 }

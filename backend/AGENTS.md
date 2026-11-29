@@ -97,8 +97,8 @@ com.onepay.xxx/
 ### 4.2 各层职责与禁止事项
 
 - **adapter**：只做协议适配——参数绑定与 JSR-380 校验、认证凭证提取、`XxxDto → XxxCmd` 与 `XxxDo → XxxVo` 转换（MapStructPlus）、调用 app、响应组装与错误码映射；不写业务规则。Dubbo 实现（`rpc/`）与本服务 api 模块接口一一对应。
-- **app**：编排用例——应用服务统一命名 `XxxAppService` / `XxxAppServiceImpl`（管理端口径 `XxxAdminAppService`）；事务边界（`@Transactional(rollbackFor = Exception.class)`）、入参 `XxxCmd` 委托领域工厂组装 Do、调度 domain 领域服务 / 实体行为、经 repository / gateway 接口取数、返回 Do；不写业务规则（校验、状态迁移、业务判定归 domain）。并发状态推进（回调 / 运维触发）用「`SELECT ... FOR UPDATE` 行锁 + 终态幂等（已是目标终态直接返回，相反终态抛域状态异常）」模式。
-- **domain**：业务规则唯一归属——充血实体、领域服务、repository / gateway 接口、领域枚举。
+- **app**：编排用例——应用服务统一命名 `XxxAppService` / `XxxAppServiceImpl`（管理端口径 `XxxAdminAppService`）；事务边界（`@Transactional(rollbackFor = Exception.class)`）、**Cmd/Query → Do 的组装在此完成**（`XxxCmd` 经领域工厂 / `restore` 组装为 Do，平台编号由领域服务登记时回填）、调度 domain 领域服务与实体行为、返回 Do；不写业务规则（校验、状态迁移、业务判定归 domain）。并发状态推进（回调 / 运维触发）用「`SELECT ... FOR UPDATE` 行锁 + 终态幂等（已是目标终态直接返回，相反终态抛域状态异常）」模式。
+- **domain**：业务规则唯一归属——充血实体、领域服务、repository / gateway 接口、领域枚举。**领域服务写方法入参一律为 `XxxDo`**（不接 Cmd / 散字段）；读 / 定位方法以业务主键或 Query 对象查询。
 - **infrastructure**：技术实现——repositoryImpl（MyBatis-Plus，Wrapper / 分页细节封死在 Impl）、cache、client、mq producer、config；mapper / entity / SQL 细节不出本层。
 
 ### 4.3 对外契约模块 pay-xxx-api

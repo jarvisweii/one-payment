@@ -12,8 +12,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
- * 普通用户领域服务：承载业务实现（userNo 生成与撞库重试、定位、仓储编排），
- * app 层经本服务操作普通用户聚合，不直接依赖仓储。
+ * 普通用户领域服务实现：注入领域仓储接口，编排编号生成与落库。
+ * <p>本类是 domain 层唯一的 Spring 豁免点之一（@Service 注册、注入领域仓储接口）。</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -21,48 +21,32 @@ public class CustomerUserServiceImpl implements CustomerUserService {
 
     private final CustomerUserRepository customerUserRepository;
 
-    /**
-     * 新增普通用户：生成 userNo（撞库重试）→ 领域工厂校验 → 落库。
-     */
-    public CustomerUserDo create(String username, String name, String phone, String email,
-                                 Integer merchantNo, String remark) {
-        CustomerUserDo customerUser = CustomerUserDo.create(generateUserNo(),
-                username, name, phone, email, merchantNo, remark);
+    @Override
+    public CustomerUserDo register(CustomerUserDo customerUser) {
+        customerUser.assignUserNo(generateUserNo());
         customerUserRepository.save(customerUser);
         return customerUser;
     }
 
-    /**
-     * 编辑普通用户：定位 → 领域行为校验 → 同步落库。
-     */
-    public CustomerUserDo update(Integer userNo, String name, String phone, String email, String remark) {
-        CustomerUserDo customerUser = requireByUserNo(userNo);
-        customerUser.edit(name, phone, email, remark);
+    @Override
+    public CustomerUserDo update(CustomerUserDo customerUser) {
         customerUserRepository.update(customerUser);
         return customerUser;
     }
 
-    /**
-     * 正常 / 冻结切换。
-     */
-    public CustomerUserDo toggleStatus(Integer userNo) {
-        CustomerUserDo customerUser = requireByUserNo(userNo);
-        customerUser.toggleStatus();
+    @Override
+    public CustomerUserDo toggleStatus(CustomerUserDo customerUser) {
         customerUserRepository.update(customerUser);
         return customerUser;
     }
 
-    /**
-     * 按用户编号加载普通用户（不存在抛 7101）。
-     */
+    @Override
     public CustomerUserDo requireByUserNo(Integer userNo) {
         return customerUserRepository.findByUserNo(userNo)
                 .orElseThrow(() -> new BusinessException(UserErrorCode.CUSTOMER_USER_NOT_FOUND));
     }
 
-    /**
-     * 分页查询普通用户（过滤 / 排序细节由仓储承载）。
-     */
+    @Override
     public PageResult<CustomerUserDo> page(int page, int size, CustomerUserPageQuery query) {
         return customerUserRepository.page(page, size, query);
     }

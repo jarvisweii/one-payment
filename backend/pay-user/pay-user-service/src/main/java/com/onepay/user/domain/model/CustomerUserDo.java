@@ -30,14 +30,10 @@ public class CustomerUserDo {
     }
 
     /**
-     * 创建普通用户：承载全部创建校验与默认值。
-     * <p>user_no（平台生成的数字编号）由 app 编排层生成后传入。</p>
+     * 创建普通用户（草稿）：承载全部创建校验与默认值；userNo 由领域服务登记时生成回填。
      */
-    public static CustomerUserDo create(Integer userNo, String username, String name,
+    public static CustomerUserDo create(String username, String name,
                                       String phone, String email, Integer merchantNo, String remark) {
-        if (userNo == null) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "userNo不能为空");
-        }
         if (username == null || username.isBlank()) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户名不能为空");
         }
@@ -48,7 +44,6 @@ public class CustomerUserDo {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "所属商户编号不能为空");
         }
         CustomerUserDo user = new CustomerUserDo();
-        user.userNo = userNo;
         user.username = username;
         user.name = name;
         user.phone = phone == null ? "" : phone;
@@ -108,6 +103,16 @@ public class CustomerUserDo {
      */
     public void assignId(Long id) {
         this.id = id;
+    }
+
+    /**
+     * 回填平台用户编号（领域服务登记时调用）：非空校验。
+     */
+    public void assignUserNo(Integer userNo) {
+        if (userNo == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "userNo不能为空");
+        }
+        this.userNo = userNo;
     }
 
     // ==================== getter（无 setter） ====================
