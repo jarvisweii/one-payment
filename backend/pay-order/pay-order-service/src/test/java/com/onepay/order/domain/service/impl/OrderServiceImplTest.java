@@ -1,4 +1,4 @@
-package com.onepay.order.domain.service;
+package com.onepay.order.domain.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,13 +31,13 @@ import org.springframework.dao.DuplicateKeyException;
  * 批量拒绝与查询 3001。
  */
 @ExtendWith(MockitoExtension.class)
-class OrderServiceTest {
+class OrderServiceImplTest {
 
     @Mock
     private OrderRepository orderRepository;
 
     @InjectMocks
-    private OrderService service;
+    private OrderServiceImpl service;
 
     private OrderDo order(String outTradeNo) {
         return OrderDo.restore(null, "P20260101000000123450", 202610251, outTradeNo, 1, 2,

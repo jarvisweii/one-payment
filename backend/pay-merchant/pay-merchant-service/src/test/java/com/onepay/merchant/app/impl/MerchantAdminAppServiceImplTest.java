@@ -6,7 +6,6 @@ import static org.mockito.Mockito.when;
 
 import com.onepay.merchant.app.model.MerchantAuditCmd;
 import com.onepay.merchant.app.model.MerchantCreateCmd;
-import com.onepay.merchant.app.model.MerchantPageQuery;
 import com.onepay.merchant.app.model.MerchantUpdateCmd;
 import com.onepay.merchant.domain.enums.MerchantStatus;
 import com.onepay.merchant.domain.model.MerchantDo;

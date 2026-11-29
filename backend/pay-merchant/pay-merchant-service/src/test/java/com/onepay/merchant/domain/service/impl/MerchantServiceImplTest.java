@@ -1,4 +1,4 @@
-package com.onepay.merchant.domain.service;
+package com.onepay.merchant.domain.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -34,13 +34,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
  * （单号生成撞库重试、领域工厂校验、审核密钥编排、定位失败 2001）。
  */
 @ExtendWith(MockitoExtension.class)
-class MerchantServiceTest {
+class MerchantServiceImplTest {
 
     @Mock
     private MerchantRepository merchantRepository;
 
     @InjectMocks
-    private MerchantService service;
+    private MerchantServiceImpl service;
 
     private MerchantDo merchant(int merchantNo, int status) {
         return MerchantDo.restore(1L, merchantNo, "测试商户", "张三", "13800000000", "a@b.com",
