@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.onepay</groupId>
+        <artifactId>pay-parent</artifactId>
+        <version>${revision}</version>
+        <relativePath>../../pay-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>pay-merchant-api</artifactId>
+    <version>${revision}</version>
+    <packaging>jar</packaging>
+    <name>pay-merchant-api</name>
+    <description>聚合支付 - 商户服务对外契约（Dubbo 接口与契约对象，纯 POJO）</description>
+
+    <dependencies>
+        <!-- Lombok（契约对象样板代码；仅编译期，不进传递依赖） -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- surefire 3.6.0 在 macOS + JDK21 下 attach agent 触发 StackWalkerStrategy 初始化失败，锁定 3.2.5 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
+            </plugin>
+            <!-- 代码门禁：仅做无用 import 清理与 import 排序，不重排格式（父 POM 未托管，显式版本） -->
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>2.44.0</version><!-- 父 POM 未托管，显式版本 -->
+                <configuration>
+                    <java>
+                        <removeUnusedImports/>
+                        <importOrder/>
+                    </java>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

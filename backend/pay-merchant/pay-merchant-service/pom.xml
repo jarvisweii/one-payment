@@ -25,6 +25,13 @@
             <version>${revision}</version><!-- 版本统一由 revision 管理 -->
         </dependency>
 
+        <!-- 对外契约（Dubbo 接口与契约对象，由本服务 adapter/rpc 实现） -->
+        <dependency>
+            <groupId>com.onepay</groupId>
+            <artifactId>pay-merchant-api</artifactId>
+            <version>${revision}</version><!-- 版本统一由 revision 管理 -->
+        </dependency>
+
         <!-- Web -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
